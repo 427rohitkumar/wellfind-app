@@ -1,160 +1,198 @@
+import type { PayoutRow } from '../payments-api';
 import { useRouter } from 'expo-router';
 import * as React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, ScrollView, Text, View } from 'react-native';
+import { showMessage } from 'react-native-flash-message';
+
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Badge, Button, Card, Chips, COLORS, Field, formatDate, QueryState, Screen, SectionTitle, StatCard } from '@/components/wf';
+import { getErrorMessage } from '@/lib/api/client';
+import { usePermissions } from '@/lib/hooks/use-permissions';
+import { inr, useFinanceSummary, usePaymentStats, usePayouts, useRecordPayout, useUndoPayout } from '../payments-api';
+import { PaymentLedger } from '../payments-ui';
 
-import {
-  Card,
-  COLORS,
-  InfoRow,
-  Screen,
-  SectionTitle,
-  StatCard,
-  StatusBadge,
-} from '@/components/wf';
-
-const DEMO_TEACHER_PAYMENTS = [
-  { id: 'PO-26001', teacher: 'Dr. Debabrata Banerjee', category: 'Teacher Payout', amount: 24000, reference: 'PAY-DB-01', date: '2026-10-15', status: 'completed', bank: 'SBI •••• 4412' },
-  { id: 'PO-26002', teacher: 'Priya Nair', category: 'Teacher Payout', amount: 21000, reference: 'PAY-PN-02', date: '2026-10-10', status: 'completed', bank: 'HDFC •••• 9923' },
-  { id: 'PO-26003', teacher: 'Rohan Kapoor', category: 'Teacher Payout', amount: 18000, reference: 'PAY-RK-03', date: '2026-10-05', status: 'pending', bank: 'ICICI •••• 1109' },
-  { id: 'RF-26001', teacher: 'Meera Iyer', category: 'Registration Fee', amount: 5000, reference: 'REG-MI-01', date: '2026-09-28', status: 'completed', bank: 'UPI Direct' },
-  { id: 'RF-26002', teacher: 'Arjun Malhotra', category: 'Registration Fee', amount: 4500, reference: 'REG-AM-02', date: '2026-09-15', status: 'completed', bank: 'UPI Direct' },
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+function shiftMonth(m: string, by: number) {
+  const [y, mo] = m.split('-').map(Number);
+  const d = new Date(Date.UTC(y, mo - 1 + by, 1));
+  return d.toISOString().slice(0, 7);
+}
+const TABS = [
+  { label: 'Registration fees', value: 'registration' },
+  { label: 'Teacher payouts', value: 'payouts' },
 ];
-
-const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+const STATES = [
+  { label: 'All', value: 'all' },
+  { label: 'Pending', value: 'pending' },
+  { label: 'Paid', value: 'paid' },
+];
 
 export function TeacherPaymentsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const [filter, setFilter] = React.useState('all');
-
-  const filtered = filter === 'all'
-    ? DEMO_TEACHER_PAYMENTS
-    : DEMO_TEACHER_PAYMENTS.filter(p => filter === 'payout' ? p.category === 'Teacher Payout' : p.category === 'Registration Fee');
-
-  const totalPayouts = DEMO_TEACHER_PAYMENTS
-    .filter(p => p.category === 'Teacher Payout' && p.status === 'completed')
-    .reduce((sum, p) => sum + p.amount, 0);
-
-  const pendingPayouts = DEMO_TEACHER_PAYMENTS
-    .filter(p => p.category === 'Teacher Payout' && p.status === 'pending')
-    .reduce((sum, p) => sum + p.amount, 0);
+  const [tab, setTab] = React.useState('registration');
+  const stats = usePaymentStats();
+  const fin = useFinanceSummary();
+  const reg = stats.data?.byCategory.find(c => c.key === 'teacher_registration');
+  const f = fin.data?.totals;
 
   return (
     <Screen
       title="Teacher Payments"
-      subtitle="Teacher payouts, compensation & registration fees"
+      subtitle="Registration fees and monthly payouts"
       onBack={() => router.back()}
+      refreshing={fin.isRefetching}
+      onRefresh={() => {
+        void fin.refetch();
+        void stats.refetch();
+      }}
       bottomInset={insets.bottom + 40}
     >
-      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
-        <StatCard
-          label="Total Payouts"
-          value={currency.format(totalPayouts)}
-          tone="ok"
-          helper="Disbursed earnings"
-        />
-        <StatCard
-          label="Pending Payouts"
-          value={currency.format(pendingPayouts)}
-          tone="warn"
-          helper="Awaiting bank processing"
-        />
-      </View>
-
-      <View style={styles.filterRow}>
-        {[
-          { key: 'all', label: 'All Records' },
-          { key: 'payout', label: 'Payouts Only' },
-          { key: 'fee', label: 'Registration Fees' },
-        ].map(tab => {
-          const active = filter === tab.key;
-          return (
-            <Pressable
-              key={tab.key}
-              onPress={() => setFilter(tab.key)}
-              style={[styles.chip, active && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                {tab.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <SectionTitle>Disbursements & Receipts</SectionTitle>
-      {filtered.map(p => (
-        <Card key={p.id}>
-          <View style={styles.cardHeader}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.teacherName}>{p.teacher}</Text>
-              <Text style={styles.categoryText}>{p.category}</Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.amountText}>{currency.format(p.amount)}</Text>
-              <StatusBadge status={p.status} />
-            </View>
-          </View>
-          <View style={{ marginTop: 10 }}>
-            <InfoRow label="Reference ID" value={p.reference} />
-            <InfoRow label="Payment Mode" value={p.bank} />
-            <InfoRow label="Date" value={p.date} />
-          </View>
-        </Card>
-      ))}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: 10 }}>
+        <StatCard label="Registration collected" value={inr(reg?.collected ?? 0)} tone="ok" helper={`${reg?.paidCount ?? 0} payments`} />
+        <StatCard label="Payouts due / month" value={inr(f?.expectedTeacherPayouts ?? 0)} tone="info" helper={`${inr(f?.expectedCommission ?? 0)} commission`} />
+        <StatCard label="Teachers with students" value={fin.data?.teachers.length ?? 0} />
+      </ScrollView>
+      <Chips options={TABS} value={tab} onChange={setTab} />
+      {tab === 'registration'
+        ? <PaymentLedger category="teacher_registration" title="Registration fee payments" emptyMessage="They appear here as soon as a teacher pays." />
+        : <PayoutLedger />}
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  filterRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 16,
-  },
-  chip: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    backgroundColor: COLORS.card,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  chipActive: {
-    backgroundColor: COLORS.teal,
-    borderColor: COLORS.teal,
-  },
-  chipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.muted,
-  },
-  chipTextActive: {
-    color: '#FFFFFF',
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  teacherName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-  categoryText: {
-    fontSize: 12,
-    color: COLORS.muted,
-    marginTop: 2,
-  },
-  amountText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: COLORS.teal,
-    marginBottom: 4,
-  },
-});
+function PayoutLedger() {
+  const { can } = usePermissions();
+  const [month, setMonth] = React.useState(thisMonth());
+  const [state, setState] = React.useState('all');
+  const [pay, setPay] = React.useState<PayoutRow | null>(null);
+  const q = usePayouts(month);
+  const undo = useUndoPayout();
+  const rows = (q.data?.rows ?? []).filter(r => state === 'all' || r.status === state);
+  const t = q.data?.totals;
+
+  const confirmUndo = (r: PayoutRow) => {
+    const run = () => undo.mutate(r.payoutId as number, {
+      onSuccess: () => showMessage({ message: 'Payment mark removed', type: 'success' }),
+      onError: e => showMessage({ message: getErrorMessage(e), type: 'danger' }),
+    });
+    Alert.alert('Undo payment', `Remove the "paid" mark for ${r.studentName}?`, [
+      { text: 'Keep', style: 'cancel' },
+      { text: 'Undo', style: 'destructive', onPress: run },
+    ]);
+  };
+
+  return (
+    <>
+      <SectionTitle>Monthly payouts to teachers</SectionTitle>
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Button label="‹" variant="outline" onPress={() => setMonth(m => shiftMonth(m, -1))} style={{ width: 52 }} />
+          <Text style={{ fontWeight: '800', color: COLORS.text, fontSize: 16 }}>{month}</Text>
+          <Button label="›" variant="outline" onPress={() => setMonth(m => shiftMonth(m, 1))} style={{ width: 52 }} />
+        </View>
+        {t
+          ? (
+              <Text style={{ textAlign: 'center', color: COLORS.muted, fontSize: 12, marginTop: 8 }}>
+                {inr(t.received)}
+                {' '}
+                paid ·
+                {' '}
+                {inr(t.pending)}
+                {' '}
+                still to pay
+              </Text>
+            )
+          : null}
+      </Card>
+      <Chips options={STATES} value={state} onChange={setState} />
+      <QueryState isLoading={q.isLoading} error={q.isError ? getErrorMessage(q.error) : null} onRetry={() => q.refetch()} isEmpty={rows.length === 0} emptyTitle="Nothing for this month" emptyMessage="No teaching recorded for this month.">
+        {rows.map(r => (
+          <Card key={`${r.allocationId}-${r.month}`}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: '700', color: COLORS.text }}>{r.teacherName}</Text>
+                <Text style={{ fontSize: 12, color: COLORS.muted, marginTop: 2 }}>{[r.studentName, r.subject].filter(Boolean).join(' • ')}</Text>
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                <Text style={{ fontWeight: '800', color: COLORS.text }}>{inr(r.status === 'paid' ? r.amount : r.due)}</Text>
+                <Badge label={r.status === 'paid' ? 'Paid' : 'Pending'} tone={r.status === 'paid' ? 'ok' : 'warn'} />
+              </View>
+            </View>
+            {r.status === 'paid'
+              ? (
+                  <Text style={{ fontSize: 11, color: COLORS.muted, marginTop: 6 }}>
+                    Paid
+                    {formatDate(r.paidAt)}
+                    {r.reference ? ` · ${r.reference}` : ''}
+                  </Text>
+                )
+              : null}
+            {can('payments', 'write') && (
+              <Button
+                label={r.status === 'pending' ? 'Mark paid' : 'Undo'}
+                variant={r.status === 'pending' ? 'primary' : 'outline'}
+                onPress={() => (r.status === 'pending' ? setPay(r) : confirmUndo(r))}
+                style={{ marginTop: 10 }}
+              />
+            )}
+          </Card>
+        ))}
+      </QueryState>
+      {pay ? <MarkPaidSheet row={pay} onClose={() => setPay(null)} /> : null}
+    </>
+  );
+}
+
+function MarkPaidSheet({ row, onClose }: { row: PayoutRow; onClose: () => void }) {
+  const record = useRecordPayout();
+  const [amount, setAmount] = React.useState(String(row.due ?? ''));
+  const [paidAt, setPaidAt] = React.useState(new Date().toISOString().slice(0, 10));
+  const [reference, setReference] = React.useState('');
+
+  const submit = () => {
+    const n = Number(amount);
+    if (!Number.isFinite(n) || n < 0 || Number.isNaN(Date.parse(paidAt))) {
+      showMessage({ message: 'Enter a valid amount and date (YYYY-MM-DD).', type: 'warning' });
+      return;
+    }
+    record.mutate(
+      { allocationId: row.allocationId, month: row.month, amount: n, paidAt, ...(reference ? { reference } : {}) },
+      {
+        onSuccess: () => {
+          showMessage({ message: 'Payment recorded', type: 'success' });
+          onClose();
+        },
+        onError: e => showMessage({ message: getErrorMessage(e), type: 'danger' }),
+      },
+    );
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'flex-end' }}>
+        <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, paddingBottom: 32 }}>
+          <Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.text }}>Mark as paid</Text>
+          <Text style={{ color: COLORS.muted, fontSize: 12, marginBottom: 12 }}>
+            {row.teacherName}
+            {' '}
+            ·
+            {' '}
+            {row.studentName}
+            {' '}
+            ·
+            {' '}
+            {row.month}
+          </Text>
+          <Field label="Amount paid (₹)" keyboardType="numeric" value={amount} onChangeText={setAmount} />
+          <Field label="Paid on (YYYY-MM-DD)" value={paidAt} onChangeText={setPaidAt} />
+          <Field label="Reference (optional)" value={reference} onChangeText={setReference} placeholder="UPI / bank transaction id" />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button label="Cancel" variant="outline" onPress={onClose} style={{ flex: 1 }} />
+            <Button label="Save" onPress={submit} loading={record.isPending} style={{ flex: 1 }} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}

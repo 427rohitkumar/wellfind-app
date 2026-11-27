@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { client, unwrap } from '@/lib/api/client';
+import { useQuery } from '@/lib/api/use-query';
 
 export type AllocationStatus
   = | 'assigned'
@@ -72,7 +73,24 @@ export function useUpdateMyAllocationStatus() {
       });
       return unwrap<Allocation>(res.data);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: allocationKeys.my }),
+    // Optimistic: the card moves to Accepted/Rejected instantly; rolled back if the request fails.
+    onMutate: async (vars) => {
+      await qc.cancelQueries({ queryKey: allocationKeys.my });
+      const previous = qc.getQueryData<Paginated<Allocation>>(allocationKeys.my);
+      if (previous) {
+        qc.setQueryData<Paginated<Allocation>>(allocationKeys.my, {
+          ...previous,
+          docs: previous.docs.map(a => (a.id === vars.id ? { ...a, status: vars.status } : a)),
+        });
+      }
+      return { previous };
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.previous)
+        qc.setQueryData(allocationKeys.my, context.previous);
+    },
+    // The allocation also changes its detail screen, payouts etc., so refresh all teacher data.
+    onSettled: () => qc.invalidateQueries({ queryKey: ['teacher'] }),
   });
 }
 

@@ -22,11 +22,16 @@ import { useAuthStore } from '@/features/auth/use-auth-store';
 import { getErrorMessage } from '@/lib/api/client';
 import { useCreateUser, useUserAction, useUsers } from '../api';
 
-const ROLE_OPTIONS = [
-  { label: 'All', value: 'all' },
-  { label: 'Teachers', value: 'teacher' },
-  { label: 'Admins', value: 'super_admin' },
+const STAFF = [
+  { label: 'Super Admin', value: 'super_admin' },
+  { label: 'Operations Manager', value: 'operations_manager' },
+  { label: 'Student Counselor', value: 'student_counselor' },
+  { label: 'Teacher Coordinator', value: 'teacher_coordinator' },
+  { label: 'Finance Manager', value: 'finance_manager' },
+  { label: 'Marketing Analyst', value: 'marketing_analyst' },
+  { label: 'Support Executive', value: 'support_executive' },
 ];
+const ROLE_OPTIONS = [{ label: 'All', value: 'all' }, { label: 'Teachers', value: 'teacher' }, ...STAFF];
 
 export function UsersScreen() {
   const router = useRouter();
@@ -156,11 +161,7 @@ function CreateUserForm({ onDone }: { onDone: () => void }) {
       <SectionTitle>New User</SectionTitle>
       <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
       <Field label="Password (min 8)" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
-      <Chips
-        options={[{ label: 'Teacher', value: 'teacher' }, { label: 'Super Admin', value: 'super_admin' }]}
-        value={role}
-        onChange={setRole}
-      />
+      <Chips options={[{ label: 'Teacher', value: 'teacher' }, ...STAFF]} value={role} onChange={setRole} />
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button label="Cancel" variant="outline" onPress={onDone} style={{ flex: 1 }} />
         <Button label="Create" onPress={submit} loading={create.isPending} style={{ flex: 1 }} />

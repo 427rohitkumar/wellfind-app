@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, G, Path } from 'react-native-svg';
 
 import { COLORS } from './index';
 
@@ -37,37 +37,40 @@ export function DonutChart({
       <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
         <Svg width={size} height={size}>
           <G rotation="-90" origin={`${center}, ${center}`}>
-            {total === 0 ? (
-              <Circle
-                cx={center}
-                cy={center}
-                r={radius}
-                stroke={COLORS.border}
-                strokeWidth={strokeWidth}
-                fill="none"
-              />
-            ) : (
-              segments.map((seg, idx) => {
-                if (seg.value === 0) return null;
-                const strokeDasharray = `${(seg.value / total) * circumference} ${circumference}`;
-                const strokeDashoffset = -currentOffset;
-                currentOffset += (seg.value / total) * circumference;
-
-                return (
+            {total === 0
+              ? (
                   <Circle
-                    key={idx}
                     cx={center}
                     cy={center}
                     r={radius}
-                    stroke={seg.color}
+                    stroke={COLORS.border}
                     strokeWidth={strokeWidth}
-                    strokeDasharray={strokeDasharray}
-                    strokeDashoffset={strokeDashoffset}
                     fill="none"
                   />
-                );
-              })
-            )}
+                )
+              : (
+                  segments.map((seg, idx) => {
+                    if (seg.value === 0)
+                      return null;
+                    const strokeDasharray = `${(seg.value / total) * circumference} ${circumference}`;
+                    const strokeDashoffset = -currentOffset;
+                    currentOffset += (seg.value / total) * circumference;
+
+                    return (
+                      <Circle
+                        key={idx}
+                        cx={center}
+                        cy={center}
+                        r={radius}
+                        stroke={seg.color}
+                        strokeWidth={strokeWidth}
+                        strokeDasharray={strokeDasharray}
+                        strokeDashoffset={strokeDashoffset}
+                        fill="none"
+                      />
+                    );
+                  })
+                )}
           </G>
         </Svg>
         <View style={[StyleSheet.absoluteFillObject, chartStyles.centerOverlay]}>
@@ -86,7 +89,11 @@ export function DonutChart({
                 {seg.label}
               </Text>
               <Text style={chartStyles.legendValue}>
-                {seg.value} ({pct}%)
+                {seg.value}
+                {' '}
+                (
+                {pct}
+                %)
               </Text>
             </View>
           );

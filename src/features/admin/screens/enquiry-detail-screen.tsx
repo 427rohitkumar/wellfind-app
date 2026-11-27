@@ -18,6 +18,7 @@ import {
 } from '@/components/wf';
 import { getErrorMessage } from '@/lib/api/client';
 import { useConvertEnquiry, useStudentEnquiry, useUpdateStudentEnquiry } from '../api';
+import { EnquiryTestsCard } from '../enquiry-tests-card';
 
 /** Allowed manual transitions (convert is its own endpoint). */
 const NEXT: Record<string, string[]> = {
@@ -131,6 +132,8 @@ export function EnquiryDetailScreen() {
                   <InfoRow label="Received" value={formatDate(e.createdAt)} />
                   <InfoRow label="Parent notes" value={e.additionalNotes} />
                 </Card>
+
+                <EnquiryTestsCard enquiryId={e.id} enquiryStatus={e.enquiryStatus} />
 
                 <SectionTitle>Update Status</SectionTitle>
                 <Card>

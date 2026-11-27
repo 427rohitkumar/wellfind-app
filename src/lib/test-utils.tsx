@@ -2,12 +2,10 @@
 import type { RenderOptions } from '@testing-library/react-native';
 
 import type { ReactElement } from 'react';
-import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { NavigationContainer } from '@react-navigation/native';
 import { render, userEvent } from '@testing-library/react-native';
 import * as React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import '@shopify/flash-list/jestSetup';
 
 const initialMetrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -17,9 +15,7 @@ const initialMetrics = {
 function createAppWrapper() {
   return ({ children }: { children: React.ReactNode }) => (
     <SafeAreaProvider initialMetrics={initialMetrics}>
-      <BottomSheetModalProvider>
-        <NavigationContainer>{children}</NavigationContainer>
-      </BottomSheetModalProvider>
+      <NavigationContainer>{children}</NavigationContainer>
     </SafeAreaProvider>
   );
 }

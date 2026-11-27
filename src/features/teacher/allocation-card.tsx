@@ -1,42 +1,15 @@
 import type { Allocation } from './api';
 import * as React from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
-import { showMessage } from 'react-native-flash-message';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { Button, Card, COLORS, formatDate, StatusBadge } from '@/components/wf';
-import { getErrorMessage } from '@/lib/api/client';
-import { useUpdateMyAllocationStatus } from './api';
+import { Card, COLORS, formatDate, StatusBadge } from '@/components/wf';
+import { RespondButtons } from './respond-buttons';
 
-export function AllocationCard({ item, showActions = true }: { item: Allocation; showActions?: boolean }) {
-  const mutation = useUpdateMyAllocationStatus();
+export function AllocationCard({ item, showActions = true, onPress }: { item: Allocation; showActions?: boolean; onPress?: () => void }) {
   const student = item.student;
 
-  const respond = (status: 'accepted' | 'rejected') => {
-    const run = () =>
-      mutation.mutate(
-        { id: item.id, status },
-        {
-          onSuccess: () =>
-            showMessage({
-              message: status === 'accepted' ? 'Student accepted' : 'Allocation rejected',
-              type: status === 'accepted' ? 'success' : 'info',
-            }),
-          onError: e => showMessage({ message: getErrorMessage(e), type: 'danger' }),
-        },
-      );
-    if (status === 'rejected') {
-      Alert.alert('Reject allocation', `Reject ${student?.name ?? 'this student'}? This cannot be undone.`, [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Reject', style: 'destructive', onPress: run },
-      ]);
-    }
-    else {
-      run();
-    }
-  };
-
   return (
-    <Card>
+    <Card onPress={onPress}>
       <View style={styles.top}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{(student?.name ?? '?').charAt(0).toUpperCase()}</Text>
@@ -55,25 +28,7 @@ export function AllocationCard({ item, showActions = true }: { item: Allocation;
         <Text style={styles.detail}>{`Allocated: ${formatDate(item.allocatedAt ?? item.createdAt)}`}</Text>
         {item.allocationNotes ? <Text style={styles.detail}>{`Notes: ${item.allocationNotes}`}</Text> : null}
       </View>
-      {showActions && item.status === 'assigned'
-        ? (
-            <View style={styles.actions}>
-              <Button
-                label="Reject"
-                variant="dangerOutline"
-                onPress={() => respond('rejected')}
-                disabled={mutation.isPending}
-                style={styles.flex}
-              />
-              <Button
-                label="Accept"
-                onPress={() => respond('accepted')}
-                loading={mutation.isPending}
-                style={styles.flex}
-              />
-            </View>
-          )
-        : null}
+      {showActions && item.status === 'assigned' ? <RespondButtons id={item.id} studentName={student?.name} /> : null}
     </Card>
   );
 }
@@ -94,5 +49,4 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12, color: COLORS.muted, marginTop: 2, fontFamily: 'Inter' },
   details: { marginTop: 10, gap: 3 },
   detail: { fontSize: 12, color: COLORS.muted, fontFamily: 'Inter' },
-  actions: { flexDirection: 'row', gap: 10, marginTop: 12 },
 });

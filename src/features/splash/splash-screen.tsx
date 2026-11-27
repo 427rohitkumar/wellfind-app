@@ -5,7 +5,6 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   FadeInDown,
   FadeInUp,
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -41,16 +40,17 @@ export function SplashScreenView({
       return;
     }
     finishedRef.current = true;
-    // eslint-disable-next-line react-hooks/immutability
-    containerOpacity.value = withTiming(
-      0,
-      { duration: 350 },
-      (finished) => {
-        if (finished && onFinish) {
-          runOnJS(onFinish)();
-        }
-      },
-    );
+    try {
+      containerOpacity.set(withTiming(0, { duration: 300 }));
+    }
+    catch {
+      // Safe fallback if reanimated worklet isn't ready
+    }
+    if (onFinish) {
+      setTimeout(() => {
+        onFinish();
+      }, 300);
+    }
   }, [containerOpacity, onFinish]);
 
   React.useEffect(() => {

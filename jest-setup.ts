@@ -52,22 +52,8 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
-// Mock expo-localization
-jest.mock('expo-localization', () => ({
-  getLocales: jest.fn(() => [
-    {
-      languageTag: 'en-US',
-      languageCode: 'en',
-      textDirection: 'ltr',
-      digitGroupingSeparator: ',',
-      decimalSeparator: '.',
-      measurementSystem: 'metric',
-      currencyCode: 'USD',
-      currencySymbol: '$',
-      regionCode: 'US',
-    },
-  ]),
-}));
+// The app reads its API address from the environment; tests use a dummy one.
+process.env.EXPO_PUBLIC_API_URL = 'http://localhost:3004';
 
 // Mock react-native-mmkv
 jest.mock('react-native-mmkv', () => ({

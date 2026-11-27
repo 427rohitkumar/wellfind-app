@@ -1,128 +1,99 @@
 import { useRouter } from 'expo-router';
 import * as React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import {
-  Badge,
-  Card,
-  COLORS,
-  InfoRow,
-  Screen,
-  SectionTitle,
-  StatCard,
-  StatusBadge,
-} from '@/components/wf';
+import { Badge, Card, COLORS, InfoRow, QueryState, Screen, SectionTitle, StatCard } from '@/components/wf';
+import { getErrorMessage } from '@/lib/api/client';
+import { inr, useFinanceSummary, usePaymentStats } from '../payments-api';
+import { PaymentLedger } from '../payments-ui';
 
-const DEMO_TRANSACTIONS = [
-  { id: 'SP-26001', date: '2026-10-08', category: 'Student Payment', party: 'Aarav Sharma', amount: 15000, type: 'inflow', status: 'completed' },
-  { id: 'PO-26001', date: '2026-10-15', category: 'Teacher Payout', party: 'Dr. Debabrata Banerjee', amount: 24000, type: 'outflow', status: 'completed' },
-  { id: 'SP-26002', date: '2026-10-04', category: 'Student Payment', party: 'Ananya Mehta', amount: 10000, type: 'inflow', status: 'completed' },
-  { id: 'RF-26001', date: '2026-09-28', category: 'Registration Fee', party: 'Meera Iyer', amount: 5000, type: 'inflow', status: 'completed' },
-  { id: 'PO-26002', date: '2026-10-10', category: 'Teacher Payout', party: 'Priya Nair', amount: 21000, type: 'outflow', status: 'completed' },
-];
-
-const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
-
+/** Billing & reports: what was collected, by category and month, plus monthly allocation economics. */
 export function ReportsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-
-  const totalInflow = DEMO_TRANSACTIONS
-    .filter(t => t.type === 'inflow')
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const totalOutflow = DEMO_TRANSACTIONS
-    .filter(t => t.type === 'outflow')
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const netBalance = totalInflow - totalOutflow;
+  const stats = usePaymentStats();
+  const fin = useFinanceSummary();
+  const t = stats.data?.totals;
+  const f = fin.data?.totals;
+  const months = stats.data?.months ?? [];
+  const max = Math.max(1, ...months.map(m => m.total));
 
   return (
     <Screen
       title="Billing & Reports"
-      subtitle="Financial overview, revenue and payout records"
+      subtitle="Collections, allocation economics and payments"
       onBack={() => router.back()}
+      refreshing={stats.isRefetching}
+      onRefresh={() => {
+        void stats.refetch();
+        void fin.refetch();
+      }}
       bottomInset={insets.bottom + 40}
     >
-      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
-        <StatCard
-          label="Total Revenue"
-          value={currency.format(totalInflow)}
-          tone="ok"
-          helper="Student payments & fees"
-        />
-        <StatCard
-          label="Total Payouts"
-          value={currency.format(totalOutflow)}
-          tone="info"
-          helper="Teacher disbursements"
-        />
-      </View>
+      <QueryState isLoading={stats.isLoading} error={stats.isError ? getErrorMessage(stats.error) : null} onRetry={() => stats.refetch()}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: 10 }}>
+          <StatCard label="Total collected" value={inr(t?.collected ?? 0)} tone="ok" helper={`${inr(t?.collectedToday ?? 0)} today`} />
+          <StatCard label="Last 30 days" value={inr(t?.collected30d ?? 0)} helper={`${inr(t?.collected7d ?? 0)} in 7 days`} />
+          <StatCard label="Successful" value={t?.paidCount ?? 0} tone="info" helper={t?.successRate != null ? `${t.successRate}% success` : 'No attempts yet'} />
+          <StatCard label="Pending / failed" value={`${t?.pendingCount ?? 0} / ${t?.failedCount ?? 0}`} tone="warn" />
+        </ScrollView>
 
-      <Card style={{ marginBottom: 16, borderColor: COLORS.teal, borderWidth: 1.5 }}>
-        <Text style={styles.cardHeader}>Net Platform Margin</Text>
-        <Text style={[styles.netAmount, { color: netBalance >= 0 ? COLORS.ok : COLORS.danger }]}>
-          {currency.format(netBalance)}
-        </Text>
-        <Text style={styles.subText}>Calculated from recorded inflows minus disbursements.</Text>
-      </Card>
+        <SectionTitle>By category</SectionTitle>
+        <Card>
+          {(stats.data?.byCategory ?? []).map(c => (
+            <View key={c.key} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: '700', color: COLORS.text }}>{c.label}</Text>
+                <Text style={{ fontSize: 11, color: COLORS.muted }}>
+                  {c.paidCount}
+                  {' '}
+                  paid ·
+                  {' '}
+                  {c.pendingCount}
+                  {' '}
+                  pending ·
+                  {' '}
+                  {c.failedCount}
+                  {' '}
+                  failed
+                </Text>
+              </View>
+              <Text style={{ fontWeight: '800', color: COLORS.text }}>{inr(c.collected)}</Text>
+            </View>
+          ))}
+        </Card>
 
-      <SectionTitle>Recent Financial Audit Trail</SectionTitle>
-      {DEMO_TRANSACTIONS.map(tx => (
-        <Card key={tx.id}>
-          <View style={styles.txHeader}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.partyName}>{tx.party}</Text>
-              <Text style={styles.categoryText}>{tx.category} • {tx.date}</Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={[styles.amountText, { color: tx.type === 'inflow' ? COLORS.ok : COLORS.text }]}>
-                {tx.type === 'inflow' ? `+${currency.format(tx.amount)}` : `-${currency.format(tx.amount)}`}
-              </Text>
-              <StatusBadge status={tx.status} />
-            </View>
+        <SectionTitle>Collected per month</SectionTitle>
+        <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 120, gap: 8 }}>
+            {months.map(m => (
+              <View key={m.month} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+                <View style={{ width: '70%', height: `${Math.max(m.total ? 6 : 0, (m.total / max) * 100)}%`, backgroundColor: COLORS.tealLight, borderRadius: 6 }} />
+              </View>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+            {months.map(m => (
+              <View key={m.month} style={{ flex: 1, alignItems: 'center' }}>
+                <Text style={{ fontSize: 10, color: COLORS.muted }}>{m.label}</Text>
+                <Text style={{ fontSize: 10, fontWeight: '700', color: COLORS.text }}>{m.total ? inr(m.total) : '—'}</Text>
+              </View>
+            ))}
           </View>
         </Card>
-      ))}
+
+        <SectionTitle>Monthly allocation economics</SectionTitle>
+        <Card>
+          <InfoRow label="Live allocations" value={f?.liveAllocations} />
+          <InfoRow label="Expected monthly fees" value={inr(f?.expectedMonthlyFees ?? 0)} />
+          <InfoRow label="Wellfind commission" value={inr(f?.expectedCommission ?? 0)} />
+          <InfoRow label="Teacher payouts due" value={inr(f?.expectedTeacherPayouts ?? 0)} />
+          {t?.testCount ? <View style={{ marginTop: 6 }}><Badge label={`${t.testCount} test payments included`} tone="muted" /></View> : null}
+        </Card>
+
+        <PaymentLedger title="All payments" emptyMessage="No payments recorded yet." />
+      </QueryState>
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  cardHeader: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.muted,
-    textTransform: 'uppercase',
-  },
-  netAmount: {
-    fontSize: 26,
-    fontWeight: '900',
-    marginVertical: 4,
-  },
-  subText: {
-    fontSize: 12,
-    color: COLORS.muted,
-  },
-  txHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  partyName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-  categoryText: {
-    fontSize: 12,
-    color: COLORS.muted,
-    marginTop: 2,
-  },
-  amountText: {
-    fontSize: 15,
-    fontWeight: '800',
-    marginBottom: 4,
-  },
-});

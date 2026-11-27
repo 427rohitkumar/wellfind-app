@@ -1,125 +1,88 @@
 import { useRouter } from 'expo-router';
 import * as React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BarChart, DonutChart } from '@/components/wf/charts';
-import {
-  Card,
-  COLORS,
-  Screen,
-  SectionTitle,
-  StatCard,
-} from '@/components/wf';
+import { Card, Chips, COLORS, InfoRow, QueryState, Screen, SectionTitle, StatCard } from '@/components/wf';
+import { BarChart, DonutChart, TrendAreaChart } from '@/components/wf/charts';
+import { getErrorMessage } from '@/lib/api/client';
+import { useAnalytics } from '../misc-api';
 
-const CHANNELS = [
-  { label: 'Organic Search', value: 4820, color: '#0D9488' },
-  { label: 'Direct Entry', value: 2410, color: '#0284C7' },
-  { label: 'Social Media', value: 1680, color: '#D97706' },
-  { label: 'Referrals', value: 920, color: '#16A34A' },
-  { label: 'Email Campaigns', value: 430, color: '#94A3B8' },
+const PERIODS = [
+  { label: 'Today', value: 'today' },
+  { label: '7 days', value: '7d' },
+  { label: '28 days', value: '28d' },
+  { label: '90 days', value: '90d' },
+  { label: 'This month', value: 'month' },
+  { label: 'This year', value: 'year' },
+];
+const PALETTE = ['#0D9488', '#0284C7', '#D97706', '#16A34A', '#94A3B8', '#7C3AED', '#DB2777'];
+
+const KPIS: [string, string][] = [
+  ['users', 'Total users'],
+  ['newUsers', 'New users'],
+  ['sessions', 'Sessions'],
+  ['views', 'Views'],
+  ['engagementRate', 'Engagement rate'],
+  ['events', 'Events'],
 ];
 
-const DEVICES = [
-  { label: 'Mobile (Android/iOS)', value: 72, color: '#0D9488' },
-  { label: 'Desktop / PC', value: 24, color: '#0284C7' },
-  { label: 'Tablet / iPad', value: 4, color: '#D97706' },
-];
+const fmt = (key: string, v: number) => (key === 'engagementRate' ? `${Math.round(v * 10) / 10}%` : v.toLocaleString('en-IN'));
+const change = (c: number) => `${c >= 0 ? '↑' : '↓'} ${Math.abs(c)}% vs previous`;
 
+/** Real Google Analytics 4 numbers (zeros while the property has no data). */
 export function AnalyticsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [period, setPeriod] = React.useState('28d');
+  const q = useAnalytics(period);
+  const d = q.data;
+
+  const channels = (d?.channels ?? []).map((c, i) => ({ label: c.channel, value: c.sessions, color: PALETTE[i % PALETTE.length] }));
+  const devices = (d?.devices ?? []).map((x, i) => ({ label: x.label, value: x.value, color: PALETTE[i % PALETTE.length] }));
+  const trend = (d?.trend ?? []).map(t => ({ label: t.date, value: t.sessions }));
 
   return (
     <Screen
-      title="Website Analytics"
-      subtitle="Google Analytics 4 metrics for wellfindacademic.com"
+      title="Google Analytics"
+      subtitle="Website traffic and behaviour"
       onBack={() => router.back()}
+      refreshing={q.isRefetching}
+      onRefresh={() => q.refetch()}
       bottomInset={insets.bottom + 40}
     >
-      {/* Period Selection */}
-      <View style={styles.filterRow}>
-        {[
-          { key: '7d', label: 'Last 7 Days' },
-          { key: '28d', label: 'Last 28 Days' },
-          { key: '90d', label: 'Last 90 Days' },
-        ].map(p => {
-          const active = period === p.key;
-          return (
-            <Pressable
-              key={p.key}
-              onPress={() => setPeriod(p.key)}
-              style={[styles.chip, active && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                {p.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Chips options={PERIODS} value={period} onChange={setPeriod} />
+      <QueryState isLoading={q.isLoading} error={q.isError ? getErrorMessage(q.error) : null} onRetry={() => q.refetch()}>
+        <SectionTitle>Audience &amp; traffic</SectionTitle>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+          {KPIS.map(([key, label]) => (
+            <StatCard key={key} label={label} value={fmt(key, d?.kpis?.[key]?.value ?? 0)} tone="info" helper={change(d?.kpis?.[key]?.change ?? 0)} />
+          ))}
+        </View>
 
-      {/* KPI Cards */}
-      <SectionTitle>Audience & Traffic KPIs</SectionTitle>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
-        <StatCard label="Active Users" value={period === '7d' ? '3,410' : '10,260'} tone="info" helper="↑ 12% vs previous period" />
-        <StatCard label="New Users" value={period === '7d' ? '2,890' : '8,450'} tone="ok" helper="↑ 18% first visits" />
-        <StatCard label="Total Sessions" value={period === '7d' ? '5,120' : '14,890'} tone="info" helper="Average 2.4 pages/session" />
-        <StatCard label="Engagement Rate" value="64.8%" tone="ok" helper="Average 2m 14s session" />
-      </View>
+        <SectionTitle>Sessions over time</SectionTitle>
+        <Card><TrendAreaChart points={trend} /></Card>
 
-      {/* Acquisition Channels */}
-      <SectionTitle>Traffic by Acquisition Channel</SectionTitle>
-      <Card style={{ marginBottom: 16 }}>
-        <Text style={styles.cardHeader}>User Sessions by Channel</Text>
-        <BarChart items={CHANNELS} maxBars={5} />
-      </Card>
+        <SectionTitle>Sessions by channel</SectionTitle>
+        <Card>{channels.some(c => c.value > 0) ? <BarChart items={channels} maxBars={7} /> : <Text style={{ color: COLORS.muted }}>No traffic recorded yet.</Text>}</Card>
 
-      {/* Device Breakdown */}
-      <SectionTitle>Device Breakdown</SectionTitle>
-      <Card>
-        <Text style={styles.cardHeader}>User Platform Distribution</Text>
-        <DonutChart
-          segments={DEVICES}
-          centerLabel="Traffic"
-          centerValue="100%"
-        />
-      </Card>
+        <SectionTitle>Devices</SectionTitle>
+        <Card>{devices.some(c => c.value > 0) ? <DonutChart segments={devices} centerLabel="Users" centerValue="100%" /> : <Text style={{ color: COLORS.muted }}>No device data yet.</Text>}</Card>
+
+        <SectionTitle>Top pages</SectionTitle>
+        <Card>
+          {(d?.landingPages ?? []).length === 0
+            ? <Text style={{ color: COLORS.muted }}>No page views yet.</Text>
+            : d!.landingPages.slice(0, 8).map(p => (
+                <InfoRow key={p.path} label={p.path} value={`${p.views.toLocaleString('en-IN')} views`} />
+              ))}
+        </Card>
+
+        <SectionTitle>Top events</SectionTitle>
+        <Card>
+          {(d?.topEvents ?? []).map(e => <InfoRow key={e.name} label={`${e.name}${e.keyEvent ? ' ★' : ''}`} value={e.count.toLocaleString('en-IN')} />)}
+        </Card>
+      </QueryState>
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  filterRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 16,
-  },
-  chip: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    backgroundColor: COLORS.card,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  chipActive: {
-    backgroundColor: COLORS.teal,
-    borderColor: COLORS.teal,
-  },
-  chipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: COLORS.muted,
-  },
-  chipTextActive: {
-    color: '#FFFFFF',
-  },
-  cardHeader: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.text,
-    marginBottom: 12,
-  },
-});

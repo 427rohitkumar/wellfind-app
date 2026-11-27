@@ -1,10 +1,29 @@
 import axios from 'axios';
 import Env from 'env';
+import { Platform } from 'react-native';
 
 import { getAuthState } from '@/features/auth/use-auth-store';
 
+/**
+ * The API address comes from the environment (see env.ts / .env), never from code.
+ * One runtime adjustment: inside the Android emulator "localhost" is the emulator itself, and
+ * the host PC is reachable at 10.0.2.2, so a local API URL is mapped to that address.
+ */
+const LOOPBACK_HOST = /^(https?:\/\/)(?:localhost|127\.0\.0\.1)(?=[:/]|$)/i;
+
+function getBaseURL() {
+  const url = Env.EXPO_PUBLIC_API_URL;
+  if (!url) {
+    console.error('[api] EXPO_PUBLIC_API_URL is not configured. Check .env (EXPO_PUBLIC_API_URL_*).');
+    return url;
+  }
+  if (Platform.OS === 'android')
+    return url.replace(LOOPBACK_HOST, (_match, scheme: string) => `${scheme}10.0.2.2`);
+  return url;
+}
+
 export const client = axios.create({
-  baseURL: Env.EXPO_PUBLIC_API_URL,
+  baseURL: getBaseURL(),
   timeout: 20000,
   headers: { 'Content-Type': 'application/json' },
 });

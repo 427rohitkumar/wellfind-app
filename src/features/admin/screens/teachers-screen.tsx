@@ -1,154 +1,109 @@
 import { useRouter } from 'expo-router';
 import * as React from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Card, Chips, COLORS, formatDate, QueryState, Screen, SearchBar, StatusBadge, useDebounced } from '@/components/wf';
+import {
+  Card,
+  Chips,
+  COLORS,
+  QueryState,
+  Screen,
+  SearchBar,
+  StatusBadge,
+  useDebounced,
+} from '@/components/wf';
 import { getErrorMessage } from '@/lib/api/client';
-import { useTeacherEnquiries, useTeachers } from '../api';
+import { useTeachers } from '../api';
 
-const TABS = [
-  { label: 'Applications', value: 'applications' },
-  { label: 'Approved Teachers', value: 'teachers' },
-];
-
-const STATUS_OPTIONS = [
+const AVAILABILITY_OPTIONS = [
   { label: 'All', value: 'all' },
-  { label: 'New', value: 'new' },
-  { label: 'Under Review', value: 'under_review' },
-  { label: 'Shortlisted', value: 'shortlisted' },
-  { label: 'Evaluated', value: 'evaluation_completed' },
-  { label: 'Approved', value: 'approved' },
-  { label: 'Rejected', value: 'rejected' },
+  { label: 'Available', value: 'free' },
+  { label: 'Allocated', value: 'allocated' },
 ];
 
 export function TeachersScreen() {
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = React.useState('applications');
-  return (
-    <Screen
-      title="Teachers"
-      subtitle="Applications, evaluation and approved teachers"
-      scroll={false}
-    >
-      <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
-        <Chips options={TABS} value={tab} onChange={setTab} />
-      </View>
-      {tab === 'applications'
-        ? <Applications bottom={insets.bottom + 70} />
-        : <ApprovedTeachers bottom={insets.bottom + 70} />}
-    </Screen>
-  );
-}
-
-function Applications({ bottom }: { bottom: number }) {
   const router = useRouter();
   const [status, setStatus] = React.useState('all');
   const [search, setSearch] = React.useState('');
   const debounced = useDebounced(search.trim());
-  const q = useTeacherEnquiries({ status, search: debounced });
+
+  const q = useTeachers({ status, search: debounced });
   const docs = q.data?.docs ?? [];
 
   return (
-    <ListShell
-      bottom={bottom}
-      header={(
-        <>
-          <SearchBar placeholder="Search by applicant name" value={search} onChangeText={setSearch} />
-          <Chips options={STATUS_OPTIONS} value={status} onChange={setStatus} />
-        </>
-      )}
+    <Screen
+      title="Teachers"
+      subtitle={`${q.data?.totalDocs ?? 0} approved teachers`}
       refreshing={q.isRefetching}
       onRefresh={() => q.refetch()}
+      bottomInset={insets.bottom + 70}
     >
+      <SearchBar
+        placeholder="Search by teacher name, subject or locality"
+        value={search}
+        onChangeText={setSearch}
+      />
+
+      <Chips options={AVAILABILITY_OPTIONS} value={status} onChange={setStatus} />
+
       <QueryState
         isLoading={q.isLoading}
         error={q.isError ? getErrorMessage(q.error) : null}
         onRetry={() => q.refetch()}
         isEmpty={docs.length === 0}
-        emptyTitle="No applications found"
-      >
-        {docs.map(a => (
-          <Card key={a.id} onPress={() => router.push(`/admin/application/${a.id}` as any)}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 15, fontWeight: '700', color: COLORS.text, flex: 1 }}>{a.fullName}</Text>
-              <StatusBadge status={a.applicationStatus} />
-            </View>
-            <Text style={{ fontSize: 12, color: COLORS.muted, marginTop: 4 }}>
-              {`${a.primarySubject} • ${a.classLevel}`}
-            </Text>
-            <Text style={{ fontSize: 12, color: COLORS.muted, marginTop: 2 }}>
-              {`${a.teachingLocality} • ${formatDate(a.createdAt)}`}
-            </Text>
-          </Card>
-        ))}
-      </QueryState>
-    </ListShell>
-  );
-}
-
-function ApprovedTeachers({ bottom }: { bottom: number }) {
-  const router = useRouter();
-  const [search, setSearch] = React.useState('');
-  const debounced = useDebounced(search.trim());
-  const q = useTeachers({ search: debounced });
-  const docs = q.data?.docs ?? [];
-
-  return (
-    <ListShell
-      bottom={bottom}
-      header={<SearchBar placeholder="Search by teacher name" value={search} onChangeText={setSearch} />}
-      refreshing={q.isRefetching}
-      onRefresh={() => q.refetch()}
-    >
-      <QueryState
-        isLoading={q.isLoading}
-        error={q.isError ? getErrorMessage(q.error) : null}
-        onRetry={() => q.refetch()}
-        isEmpty={docs.length === 0}
-        emptyTitle="No approved teachers"
+        emptyTitle="No approved teachers found"
+        emptyMessage="Teachers approved from teacher enquiries will appear here."
       >
         {docs.map(t => (
           <Card key={t.id} onPress={() => router.push(`/admin/teacher/${t.id}` as any)}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 15, fontWeight: '700', color: COLORS.text, flex: 1 }}>{t.name}</Text>
-              <StatusBadge status={t.availabilityStatus} />
+            <View style={styles.cardHeader}>
+              <Text style={styles.cardTitle}>{t.name}</Text>
+              <StatusBadge status={t.availabilityStatus ?? 'free'} />
             </View>
-            <Text style={{ fontSize: 12, color: COLORS.muted, marginTop: 4 }}>
+            <Text style={styles.cardSub}>
               {[t.primarySubject, t.classLevels].filter(Boolean).join(' • ')}
             </Text>
-            <Text style={{ fontSize: 12, color: COLORS.muted, marginTop: 2 }}>
-              {[t.locality, t.evaluationScore != null ? `Score ${t.evaluationScore}` : null].filter(Boolean).join(' • ')}
+            <Text style={styles.cardMeta}>
+              {[
+                t.mobile,
+                t.locality,
+                t.evaluationScore != null ? `Score ${t.evaluationScore}` : null,
+              ]
+                .filter(Boolean)
+                .join(' • ')}
             </Text>
           </Card>
         ))}
       </QueryState>
-    </ListShell>
+    </Screen>
   );
 }
 
-/** Scrollable list body used inside a non-scrolling Screen. */
-function ListShell({
-  children,
-  header,
-  bottom,
-  refreshing,
-  onRefresh,
-}: {
-  children: React.ReactNode;
-  header: React.ReactNode;
-  bottom: number;
-  refreshing: boolean;
-  onRefresh: () => void;
-}) {
-  return (
-    <ScrollView
-      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottom }}
-      keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-    >
-      {header}
-      {children}
-    </ScrollView>
-  );
-}
+const styles = StyleSheet.create({
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.text,
+    flex: 1,
+    fontFamily: 'Inter',
+  },
+  cardSub: {
+    fontSize: 12,
+    color: COLORS.muted,
+    marginTop: 4,
+    fontFamily: 'Inter',
+  },
+  cardMeta: {
+    fontSize: 12,
+    color: COLORS.muted,
+    marginTop: 2,
+    fontFamily: 'Inter',
+  },
+});

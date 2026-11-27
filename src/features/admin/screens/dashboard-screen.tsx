@@ -1,25 +1,33 @@
-import { useQueryClient } from '@tanstack/react-query';
+/* eslint-disable max-lines-per-function */
+import type { DateRange } from '../api';
 import { useRouter } from 'expo-router';
 import * as React from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { BarChart, DonutChart, TrendAreaChart } from '@/components/wf/charts';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Badge,
+  Award,
+  ChevronRight,
+  ClipboardList,
+  Flask,
+  Link2,
+  ShieldCheck,
+  Wallet,
+} from '@/components/ui/icons';
+import {
   Card,
   COLORS,
-  InfoRow,
   QueryState,
   Screen,
   SectionTitle,
   StatCard,
   StatusBadge,
 } from '@/components/wf';
-import { logoutRequest } from '@/features/auth/api';
+import { BarChart, DonutChart, TrendAreaChart } from '@/components/wf/charts';
 import { useAuthStore } from '@/features/auth/use-auth-store';
 import { getErrorMessage } from '@/lib/api/client';
-import { type DateRange, useCrmDashboardData } from '../api';
+import { usePermissions } from '@/lib/hooks/use-permissions';
+import { useCrmDashboardData } from '../api';
 
 const DATE_RANGES: { key: DateRange; label: string }[] = [
   { key: 'today', label: 'Today' },
@@ -29,65 +37,90 @@ const DATE_RANGES: { key: DateRange; label: string }[] = [
   { key: 'year', label: 'Year' },
 ];
 
+const QUICK_ACTIONS = [
+  {
+    label: 'Review Student Enquiries',
+    desc: 'Incoming parent & student requests',
+    path: '/admin/enquiries',
+    module: 'student_inquiries',
+    icon: ClipboardList,
+    color: '#0284C7',
+    bgColor: '#E0F2FE',
+  },
+  {
+    label: 'Review Teacher Applications',
+    desc: 'Applications, shortlisting & KYC',
+    path: '/admin/enquiries?type=teacher',
+    module: 'teacher_inquiries',
+    icon: Award,
+    color: '#7C3AED',
+    bgColor: '#EDE9FE',
+  },
+  {
+    label: 'Aptitude Tests',
+    desc: 'Teacher evaluations & test scores',
+    path: '/admin/tests',
+    module: 'tests',
+    icon: Flask,
+    color: '#D97706',
+    bgColor: '#FEF3C7',
+  },
+  {
+    label: 'Teacher Allocations',
+    desc: 'Match students with verified tutors',
+    path: '/admin/allocations',
+    module: 'allocation',
+    icon: Link2,
+    color: '#0D9488',
+    bgColor: '#CCFBF1',
+  },
+  {
+    label: 'User Accounts & Roles',
+    desc: 'Staff permissions & super admins',
+    path: '/admin/users',
+    module: 'users',
+    icon: ShieldCheck,
+    color: '#2563EB',
+    bgColor: '#DBEAFE',
+  },
+  {
+    label: 'Financial Reports & Payouts',
+    desc: 'Student fees, payouts & margin',
+    path: '/admin/reports',
+    module: 'payments',
+    icon: Wallet,
+    color: '#059669',
+    bgColor: '#D1FAE5',
+  },
+] as const;
+
 export function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const qc = useQueryClient();
   const user = useAuthStore.use.user();
-  const signOut = useAuthStore.use.signOut();
+  const { can } = usePermissions();
   const [dateRange, setDateRange] = React.useState<DateRange>('30d');
 
   const q = useCrmDashboardData(dateRange);
   const d = q.data;
   const m = d?.metrics;
 
-  const doSignOut = async () => {
-    try {
-      await logoutRequest();
-    } catch {}
-    qc.clear();
-    signOut();
-    router.replace('/login');
-  };
-
-  const handleSignOut = () => {
-    if (Platform.OS === 'web') {
-      const confirmed = typeof window !== 'undefined' ? window.confirm('Are you sure you want to log out?') : true;
-      if (confirmed) {
-        void doSignOut();
-      }
-      return;
-    }
-
-    Alert.alert('Sign Out', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign Out',
-        style: 'destructive',
-        onPress: () => {
-          void doSignOut();
-        },
-      },
-    ]);
-  };
+  const userName = user?.name || (user?.email ? user.email.split('@')[0] : 'Admin');
 
   return (
     <Screen
-      title={`Welcome back, ${user?.email?.split('@')[0] || 'Admin'}`}
-      subtitle="Wellfind Academic operations overview"
+      title={`Hello, ${userName}`}
+      titleStyle={styles.headerTitle}
+      subtitle="Admin Portal"
+      subtitleStyle={styles.headerSubtitle}
       refreshing={q.isRefetching}
       onRefresh={() => q.refetch()}
       bottomInset={insets.bottom + 80}
-      right={
-        <Pressable onPress={handleSignOut} style={styles.logoutBtn}>
-          <Text style={styles.logoutBtnText}>Log Out</Text>
-        </Pressable>
-      }
     >
       {/* Date Range Filter Chips */}
       <View style={styles.filterRow}>
         <View style={styles.chipsContainer}>
-          {DATE_RANGES.map(r => {
+          {DATE_RANGES.map((r) => {
             const active = dateRange === r.key;
             return (
               <Pressable
@@ -192,48 +225,64 @@ export function DashboardScreen() {
 
         {/* Recent Enquiries Section */}
         <SectionTitle>Recent Enquiries</SectionTitle>
-        {(!d?.recentEnquiries || d.recentEnquiries.length === 0) ? (
-          <Card>
-            <Text style={{ color: COLORS.muted, textAlign: 'center', paddingVertical: 12 }}>
-              No recent enquiries for this period.
-            </Text>
-          </Card>
-        ) : (
-          d.recentEnquiries.map(enq => (
-            <Card
-              key={enq.id}
-              onPress={() => router.push(`/admin/enquiry/${enq.id}` as any)}
-            >
-              <View style={styles.enquiryRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.enquiryName}>{enq.name || 'Anonymous'}</Text>
-                  <Text style={styles.enquiryMeta}>
-                    {enq.studentClass || 'Class not specified'} • {Array.isArray(enq.subjects) ? enq.subjects.join(', ') : enq.subjects || 'General'}
-                  </Text>
-                  <Text style={styles.enquiryDate}>
-                    {enq.createdAt ? new Date(enq.createdAt).toLocaleDateString('en-IN') : 'Recent'}
-                  </Text>
-                </View>
-                <StatusBadge status={enq.enquiryStatus} />
-              </View>
-            </Card>
-          ))
-        )}
+        {(!d?.recentEnquiries || d.recentEnquiries.length === 0)
+          ? (
+              <Card>
+                <Text style={{ color: COLORS.muted, textAlign: 'center', paddingVertical: 12 }}>
+                  No recent enquiries for this period.
+                </Text>
+              </Card>
+            )
+          : (
+              d.recentEnquiries.map(enq => (
+                <Card
+                  key={enq.id}
+                  onPress={() => router.push(`/admin/enquiry/${enq.id}` as any)}
+                >
+                  <View style={styles.enquiryRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.enquiryName}>{enq.name || 'Anonymous'}</Text>
+                      <Text style={styles.enquiryMeta}>
+                        {enq.studentClass || 'Class not specified'}
+                        {' '}
+                        •
+                        {Array.isArray(enq.subjects) ? enq.subjects.join(', ') : enq.subjects || 'General'}
+                      </Text>
+                      <Text style={styles.enquiryDate}>
+                        {enq.createdAt ? new Date(enq.createdAt).toLocaleDateString('en-IN') : 'Recent'}
+                      </Text>
+                    </View>
+                    <StatusBadge status={enq.enquiryStatus} />
+                  </View>
+                </Card>
+              ))
+            )}
 
         {/* Quick Actions Hub */}
         <SectionTitle>Quick Actions</SectionTitle>
-        {[
-          { label: 'Review Student Enquiries', path: '/admin/enquiries' },
-          { label: 'Review Teacher Applications', path: '/admin/teachers' },
-          { label: 'Manage Students & Records', path: '/admin/student-records' },
-          { label: 'Teacher Allocations', path: '/admin/allocations' },
-          { label: 'User Accounts & Roles', path: '/admin/users' },
-          { label: 'Financial Reports & Payouts', path: '/admin/reports' },
-        ].map(a => (
-          <Card key={a.path} onPress={() => router.push(a.path as any)}>
-            <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.text }}>{a.label}</Text>
-          </Card>
-        ))}
+        <View style={styles.quickActionsContainer}>
+          {QUICK_ACTIONS.filter(a => can(a.module as any)).map((a) => {
+            const Icon = a.icon;
+            return (
+              <Card
+                key={a.path}
+                onPress={() => router.push(a.path as any)}
+                style={styles.actionCard}
+              >
+                <View style={styles.actionRow}>
+                  <View style={[styles.actionIconWrap, { backgroundColor: a.bgColor }]}>
+                    <Icon color={a.color} size={20} />
+                  </View>
+                  <View style={styles.actionTextWrap}>
+                    <Text style={styles.actionLabel}>{a.label}</Text>
+                    <Text style={styles.actionDesc}>{a.desc}</Text>
+                  </View>
+                  <ChevronRight color="#94A3B8" size={18} />
+                </View>
+              </Card>
+            );
+          })}
+        </View>
       </QueryState>
     </Screen>
   );
@@ -286,19 +335,54 @@ const styles = StyleSheet.create({
     color: COLORS.teal,
     fontFamily: 'Inter',
   },
-  logoutBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: '#FEE2E2',
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-  },
-  logoutBtnText: {
-    fontSize: 12,
+  headerTitle: {
+    fontSize: 16,
     fontWeight: '700',
-    color: '#DC2626',
+    color: '#FFFFFF',
+  },
+  headerSubtitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#5EEAD4',
+    marginTop: 2,
+    letterSpacing: 0.4,
+  },
+  actionCard: {
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    marginBottom: 0,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  actionIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionTextWrap: {
+    flex: 1,
+  },
+  actionLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.text,
     fontFamily: 'Inter',
+  },
+  actionDesc: {
+    fontSize: 12,
+    color: COLORS.muted,
+    marginTop: 2,
+    fontFamily: 'Inter',
+  },
+  quickActionsContainer: {
+    gap: 10,
+    marginBottom: 8,
   },
   metricGrid: {
     flexDirection: 'row',

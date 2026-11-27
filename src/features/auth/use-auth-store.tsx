@@ -1,6 +1,8 @@
 import type { AuthUser, TokenType } from '@/lib/auth/utils';
 
 import { create } from 'zustand';
+import { unregisterDevice } from '@/features/notifications/device';
+import { clearAllCachedData } from '@/lib/api/query-client';
 import {
   getStoredUser,
   getToken,
@@ -17,6 +19,7 @@ type AuthState = {
   status: 'idle' | 'signOut' | 'signIn';
   signIn: (data: TokenType, user: AuthUser) => void;
   signOut: () => void;
+  setUser: (user: AuthUser) => void;
   hydrate: () => void;
 };
 
@@ -29,9 +32,19 @@ const _useAuthStore = create<AuthState>((set, get) => ({
     setStoredUser(user);
     set({ status: 'signIn', token, user });
   },
+  setUser: (user) => {
+    setStoredUser(user);
+    set({ user });
+  },
   signOut: () => {
+    // Stop pushes to this phone for the user who is leaving (needs the token that is about to be cleared).
+    const access = get().token?.access;
+    if (access)
+      void unregisterDevice(access).catch(() => undefined);
     removeToken();
     removeStoredUser();
+    // Cached server data belongs to the user who is leaving: never show it to the next one.
+    clearAllCachedData();
     set({ status: 'signOut', token: null, user: null });
   },
   hydrate: () => {

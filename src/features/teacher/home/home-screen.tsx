@@ -1,45 +1,73 @@
 import { useRouter } from 'expo-router';
 import * as React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Card, COLORS, QueryState, Screen, SectionTitle, StatCard } from '@/components/wf';
+import { Badge, Card, COLORS, formatDate, QueryState, Screen, SectionTitle, StatCard, StatusBadge } from '@/components/wf';
+import { BarChart } from '@/components/wf/charts';
 import { useAuthStore } from '@/features/auth/use-auth-store';
 import { getErrorMessage } from '@/lib/api/client';
 import { AllocationCard } from '../allocation-card';
-import { splitAllocations, useMyAllocations } from '../api';
+import { useMyAllocations } from '../api';
+import { useTeacherMe } from '../teaching-api';
+
+const PALETTE = ['#0D9488', '#0284C7', '#D97706', '#16A34A', '#94A3B8', '#7C3AED'];
+function count(items: string[]) {
+  const out: Record<string, number> = {};
+  items.forEach((k) => {
+    if (k)
+      out[k] = (out[k] ?? 0) + 1;
+  });
+  return Object.entries(out).map(([label, value], i) => ({ label, value, color: PALETTE[i % PALETTE.length] }));
+}
 
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const user = useAuthStore.use.user();
   const q = useMyAllocations();
-  const { pending, accepted, active } = splitAllocations(q.data?.docs);
-  const name = user?.email?.split('@')[0] ?? 'Teacher';
+  const me = useTeacherMe();
+  const all = q.data?.docs ?? [];
+  const pending = all.filter(a => a.status === 'assigned');
+  const live = all.filter(a => ['assigned', 'accepted', 'active'].includes(a.status));
+  const fee = me.data?.registrationFee;
+  const name = me.data?.name || user?.name || user?.email?.split('@')[0] || 'Teacher';
 
   return (
     <Screen
       title={`Hello, ${name}`}
-      subtitle="Manage your teaching journey"
+      subtitle="Teacher portal"
+      titleStyle={styles.headerTitle}
+      subtitleStyle={styles.headerSubtitle}
       refreshing={q.isRefetching}
-      onRefresh={() => q.refetch()}
+      onRefresh={() => {
+        void q.refetch();
+        void me.refetch();
+      }}
       bottomInset={insets.bottom + 70}
     >
+      {me.data
+        ? (
+            <View style={{ marginBottom: 10, alignSelf: 'flex-start' }}>
+              <Badge label={me.data.availabilityStatus === 'free' ? 'Available for students' : 'Currently busy'} tone={me.data.availabilityStatus === 'free' ? 'ok' : 'warn'} />
+            </View>
+          )
+        : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 6 }}>
-        <StatCard label="New Matches" value={pending.length} tone="info" />
-        <StatCard label="Active Students" value={active.length} tone="ok" />
-        <StatCard label="Awaiting Start" value={accepted.length} tone="warn" />
-        <StatCard label="Total Allocations" value={q.data?.totalDocs ?? 0} tone="muted" />
+        <StatCard label="Allocated students" value={all.length} tone="info" helper="All time" />
+        <StatCard label="Current students" value={live.length} tone="ok" helper="Assigned, accepted or active" />
+        <StatCard label="Awaiting your response" value={pending.length} tone="warn" helper="Accept or reject" />
+        <StatCard label="Registration fee" value={fee?.status ? fee.status.charAt(0).toUpperCase() + fee.status.slice(1) : '—'} tone={fee?.status === 'paid' || fee?.status === 'waived' ? 'ok' : 'warn'} helper={fee?.year ? `Academic year ${fee.year}` : undefined} />
       </View>
 
       <SectionTitle
         action={(
-          <Pressable onPress={() => router.push('/(app)/matches')}>
-            <Text style={{ color: COLORS.teal, fontWeight: '700', fontSize: 13, fontFamily: 'Inter' }}>View All</Text>
+          <Pressable onPress={() => router.push('/students' as any)}>
+            <Text style={{ color: COLORS.teal, fontWeight: '700', fontSize: 13 }}>View all</Text>
           </Pressable>
         )}
       >
-        New Match Requests
+        Waiting for you
       </SectionTitle>
       <QueryState
         isLoading={q.isLoading}
@@ -49,21 +77,26 @@ export function HomeScreen() {
         emptyTitle="No pending requests"
         emptyMessage="You are all caught up."
       >
-        {pending.slice(0, 3).map(a => <AllocationCard key={a.id} item={a} />)}
+        {pending.slice(0, 3).map(a => <AllocationCard key={a.id} item={a} onPress={() => router.push(`/teacher-student/${a.id}` as any)} />)}
       </QueryState>
 
-      {active.length > 0
+      {all.length > 0
         ? (
             <>
-              <SectionTitle>My Students</SectionTitle>
+              <SectionTitle>Allocations by status</SectionTitle>
+              <Card><BarChart items={count(all.map(a => a.status))} maxBars={6} /></Card>
+              <SectionTitle>Subjects taught</SectionTitle>
+              <Card><BarChart items={count(all.map(a => a.subject))} maxBars={6} /></Card>
+              <SectionTitle>Recent allocations</SectionTitle>
               <Card>
-                {active.slice(0, 4).map(a => (
-                  <View key={a.id} style={{ paddingVertical: 6 }}>
-                    <Text style={{ fontWeight: '700', color: COLORS.text }}>{a.student?.name}</Text>
-                    <Text style={{ color: COLORS.muted, fontSize: 12 }}>
-                      {[a.student?.studentClass, a.subject].filter(Boolean).join(' • ')}
-                    </Text>
-                  </View>
+                {all.slice(0, 5).map(a => (
+                  <Pressable key={a.id} onPress={() => router.push(`/teacher-student/${a.id}` as any)} style={{ paddingVertical: 7, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontWeight: '700', color: COLORS.text }}>{a.student?.name}</Text>
+                      <Text style={{ color: COLORS.muted, fontSize: 12 }}>{[a.student?.studentClass, a.subject, formatDate(a.allocatedAt)].filter(Boolean).join(' • ')}</Text>
+                    </View>
+                    <StatusBadge status={a.status} />
+                  </Pressable>
                 ))}
               </Card>
             </>
@@ -72,3 +105,56 @@ export function HomeScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  headerTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  headerSubtitle: {
+    fontSize: 12,
+    color: '#94A3B8',
+    marginTop: 2,
+    fontWeight: '500',
+    fontFamily: 'Inter',
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  iconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileBtn: {
+    borderRadius: 22,
+    borderWidth: 2,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    padding: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#334155',
+  },
+  profileAvatarFallback: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.teal,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

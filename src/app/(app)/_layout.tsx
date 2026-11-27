@@ -1,26 +1,37 @@
 import { Redirect, Tabs } from 'expo-router';
 import * as React from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 
 import {
   ClipboardList,
+  Clock,
+  Dots,
   House,
-  UserRound,
   Users,
   Wallet,
 } from '@/components/ui/icons';
 import { useAuthStore as useAuth } from '@/features/auth/use-auth-store';
+import { TeacherMoreSheet } from '@/features/teacher/teacher-menu';
+import { useMyApplication, useTeacherMe } from '@/features/teacher/teaching-api';
 import { isAdminRole } from '@/lib/auth/utils';
-import { useIsFirstTime } from '@/lib/hooks/use-is-first-time';
 
+const ACTIVE = '#0D9488';
+const INACTIVE = '#64748B';
+
+/** Teacher portal: Dashboard, Application Status, My Students, Allocation History, Fees & History, and a "⋯" menu. */
 export default function TabLayout() {
   const status = useAuth.use.status();
   const user = useAuth.use.user();
-  const [isFirstTime] = useIsFirstTime();
+  const [menuOpen, setMenuOpen] = React.useState(false);
 
-  if (isFirstTime) {
-    return <Redirect href="/onboarding" />;
-  }
+  const me = useTeacherMe();
+  const app = useMyApplication();
+  const isApproved
+    = me.data?.approvalStatus === 'approved'
+      || me.data?.status === 'approved'
+      || app.data?.approved === true
+      || app.data?.status === 'approved';
+
   if (status === 'signOut') {
     return <Redirect href="/login" />;
   }
@@ -29,80 +40,79 @@ export default function TabLayout() {
   }
 
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: '#0D9488',
-        tabBarInactiveTintColor: '#64748B',
-        tabBarStyle: styles.tabBar,
-        tabBarLabelStyle: styles.tabBarLabel,
-        tabBarItemStyle: styles.tabBarItem,
-      }}
-    >
-      {/* 1. Home (extreme left) */}
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <House color={color} size={22} />,
-          tabBarButtonTestID: 'home-tab',
+    <>
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: ACTIVE,
+          tabBarInactiveTintColor: INACTIVE,
+          tabBarStyle: styles.tabBar,
+          tabBarLabelStyle: styles.tabBarLabel,
+          tabBarItemStyle: styles.tabBarItem,
         }}
-      />
-
-      {/* 2. Matches (second position) */}
-      <Tabs.Screen
-        name="matches"
-        options={{
-          title: 'Matches',
-          tabBarIcon: ({ color }) => <Users color={color} size={22} />,
-          tabBarButtonTestID: 'matches-tab',
-        }}
-      />
-
-      {/* 3. Payments (exact center position) */}
-      <Tabs.Screen
-        name="payments"
-        options={{
-          title: 'Payments',
-          tabBarIcon: ({ color }) => <Wallet color={color} size={22} />,
-          tabBarButtonTestID: 'payments-tab',
-        }}
-      />
-
-      {/* 4. Tasks (fourth position) */}
-      <Tabs.Screen
-        name="tasks"
-        options={{
-          title: 'Students',
-          tabBarIcon: ({ color }) => <ClipboardList color={color} size={22} />,
-          tabBarButtonTestID: 'tasks-tab',
-        }}
-      />
-
-      {/* 5. Profile (extreme right) */}
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarIcon: ({ color }) => <UserRound color={color} size={22} />,
-          tabBarButtonTestID: 'profile-tab',
-        }}
-      />
-
-      {/* Hidden legacy routes */}
-      <Tabs.Screen
-        name="style"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          href: null,
-        }}
-      />
-    </Tabs>
+      >
+        <Tabs.Screen
+          name="index"
+          options={{
+            title: 'Dashboard',
+            tabBarIcon: ({ color }) => <House color={color} size={22} />,
+          }}
+        />
+        <Tabs.Screen
+          name="application"
+          options={{
+            title: 'Application',
+            tabBarIcon: ({ color }) => <ClipboardList color={color} size={22} />,
+            href: isApproved ? null : undefined,
+          }}
+        />
+        <Tabs.Screen
+          name="students"
+          options={{
+            title: 'Students',
+            tabBarIcon: ({ color }) => <Users color={color} size={22} />,
+          }}
+        />
+        <Tabs.Screen
+          name="history"
+          options={{
+            title: 'History',
+            tabBarIcon: ({ color }) => <Clock color={color} size={22} />,
+          }}
+        />
+        <Tabs.Screen
+          name="fees"
+          options={{
+            title: 'Fees',
+            tabBarIcon: ({ color }) => <Wallet color={color} size={22} />,
+            href: isApproved ? undefined : null,
+          }}
+        />
+        <Tabs.Screen
+          name="more"
+          options={{
+            title: 'More',
+            tabBarButton: () => (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="More menu"
+                onPress={() => setMenuOpen(true)}
+                style={styles.moreBtn}
+              >
+                <Dots color={menuOpen ? ACTIVE : INACTIVE} size={24} />
+                <Text style={[styles.tabBarLabel, { color: menuOpen ? ACTIVE : INACTIVE }]}>
+                  More
+                </Text>
+              </Pressable>
+            ),
+          }}
+        />
+        <Tabs.Screen name="profile" options={{ href: null }} />
+        <Tabs.Screen name="payment-details" options={{ href: null }} />
+        <Tabs.Screen name="payouts" options={{ href: null }} />
+      </Tabs>
+      <TeacherMoreSheet visible={menuOpen} onClose={() => setMenuOpen(false)} isApproved={isApproved} />
+    </>
   );
 }
 
@@ -120,15 +130,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 6,
   },
-  tabBarLabel: {
-    fontFamily: 'Inter',
-    fontSize: 11,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  tabBarItem: {
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  tabBarLabel: { fontFamily: 'Inter', fontSize: 11, fontWeight: '600', marginTop: 2 },
+  tabBarItem: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  moreBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
 });

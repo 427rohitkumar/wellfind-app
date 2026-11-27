@@ -21,3 +21,15 @@ yarn-error.log
 
 expo-env.d.ts
 # @end expo-cli
+
+# local environment overrides (e.g. your LAN IP for a physical device)
+.env*.local
+
+# Firebase client config (per environment, never commit)
+/firebase
+google-services*.json
+GoogleService-Info*.plist
+
+# Android release signing (never commit)
+/keystore
+/release-builds

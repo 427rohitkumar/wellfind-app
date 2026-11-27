@@ -1,8 +1,10 @@
-import type { ViewStyle } from 'react-native';
+import type { TextStyle, ViewStyle } from 'react-native';
+import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as React from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -13,7 +15,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ArrowLeft } from '@/components/ui/icons';
+import { ArrowLeft, Bell, UserRound } from '@/components/ui/icons';
+import { useAuthStore } from '@/features/auth/use-auth-store';
+import { useUnreadCount } from '@/features/notifications/api';
 
 export const COLORS = {
   bg: '#F8FAFC',
@@ -84,11 +88,70 @@ export function StatusBadge({ status }: { status?: string | null }) {
   return <Badge label={prettify(status)} tone={STATUS_TONES[status ?? ''] ?? 'muted'} />;
 }
 
+export function HeaderActions() {
+  const router = useRouter();
+  const user = useAuthStore.use.user();
+  const avatarUrl = user?.avatar;
+  const unread = useUnreadCount(!!user).data ?? 0;
+
+  const onProfile = () => {
+    if (
+      user?.role === 'super_admin'
+      || user?.role === 'counsellor'
+      || user?.role === 'operations'
+    ) {
+      router.push('/admin/profile' as any);
+    }
+    else {
+      router.push('/profile' as any);
+    }
+  };
+
+  return (
+    <View style={s.headerActions}>
+      <Pressable
+        onPress={() => router.push('/notifications' as any)}
+        style={s.headerActionBtn}
+        accessibilityRole="button"
+        accessibilityLabel={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+      >
+        <Bell color="#FFFFFF" size={19} />
+        {unread > 0
+          ? (
+              <View style={s.bellBadge} testID="bell-badge">
+                <Text style={s.bellBadgeText}>{unread > 99 ? '99+' : unread}</Text>
+              </View>
+            )
+          : null}
+      </Pressable>
+      <Pressable
+        onPress={onProfile}
+        style={s.profileAvatarBtn}
+        accessibilityRole="button"
+        accessibilityLabel="My Profile"
+      >
+        {avatarUrl
+          ? (
+              <Image source={{ uri: avatarUrl }} style={s.profileAvatarImg} />
+            )
+          : (
+              <View style={s.profileAvatarFallback}>
+                <UserRound color="#FFFFFF" size={18} />
+              </View>
+            )}
+      </Pressable>
+    </View>
+  );
+}
+
 type ScreenProps = {
   title: string;
   subtitle?: string;
+  titleStyle?: TextStyle;
+  subtitleStyle?: TextStyle;
   onBack?: () => void;
   right?: React.ReactNode;
+  showActions?: boolean;
   children: React.ReactNode;
   scroll?: boolean;
   refreshing?: boolean;
@@ -100,8 +163,11 @@ type ScreenProps = {
 export function Screen({
   title,
   subtitle,
+  titleStyle,
+  subtitleStyle,
   onBack,
   right,
+  showActions = true,
   children,
   scroll = true,
   refreshing,
@@ -109,6 +175,8 @@ export function Screen({
   bottomInset = 24,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
+  const rightElement = right !== undefined ? right : (showActions ? <HeaderActions /> : null);
+
   return (
     <View style={s.screen}>
       <StatusBar style="light" backgroundColor={COLORS.navy} />
@@ -121,10 +189,10 @@ export function Screen({
             )
           : null}
         <View style={s.headerText}>
-          <Text style={s.headerTitle} numberOfLines={1}>{title}</Text>
-          {subtitle ? <Text style={s.headerSubtitle} numberOfLines={2}>{subtitle}</Text> : null}
+          <Text style={[s.headerTitle, titleStyle]} numberOfLines={1}>{title}</Text>
+          {subtitle ? <Text style={[s.headerSubtitle, subtitleStyle]} numberOfLines={2}>{subtitle}</Text> : null}
         </View>
-        {right}
+        {rightElement}
       </View>
       {scroll
         ? (
@@ -266,6 +334,7 @@ export function Button({
   loading,
   disabled,
   style,
+  textStyle,
 }: {
   label: string;
   onPress: () => void;
@@ -273,6 +342,7 @@ export function Button({
   loading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
+  textStyle?: TextStyle;
 }) {
   const palette = {
     primary: { bg: COLORS.tealLight, fg: COLORS.navy, border: COLORS.tealLight },
@@ -295,8 +365,8 @@ export function Button({
       ]}
     >
       {loading
-        ? <ActivityIndicator size="small" color={palette.fg} />
-        : <Text style={[s.btnText, { color: palette.fg }]}>{label}</Text>}
+        ? <ActivityIndicator size="small" color={(textStyle?.color as string) ?? palette.fg} />
+        : <Text style={[s.btnText, { color: palette.fg }, textStyle]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -397,6 +467,58 @@ const s = StyleSheet.create({
   headerText: { flex: 1 },
   headerTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '700', fontFamily: 'Inter' },
   headerSubtitle: { color: '#CAD5E8', fontSize: 13, marginTop: 2, fontFamily: 'Inter' },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginLeft: 10,
+  },
+  headerActionBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bellBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: COLORS.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bellBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
+  profileAvatarBtn: {
+    borderRadius: 22,
+    borderWidth: 2,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    padding: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileAvatarImg: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#334155',
+  },
+  profileAvatarFallback: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.teal,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   body: { padding: 16 },
   card: {
     backgroundColor: COLORS.card,
@@ -461,3 +583,12 @@ const s = StyleSheet.create({
     fontFamily: 'Inter',
   },
 });
+
+export function formatDateTime(iso?: string | null) {
+  if (!iso)
+    return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime()))
+    return '—';
+  return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+}

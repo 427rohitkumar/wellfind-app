@@ -4,9 +4,10 @@ import * as React from 'react';
 import { Alert, Text, View } from 'react-native';
 
 import { showMessage } from 'react-native-flash-message';
-import { Button, Card, Chips, COLORS, formatDate, prettify, QueryState, Screen, StatusBadge } from '@/components/wf';
+import { Button, Card, Chips, COLORS, formatDate, prettify, QueryState, Screen, SearchBar, StatusBadge, useDebounced } from '@/components/wf';
 import { getErrorMessage } from '@/lib/api/client';
-import { useAdminAllocationStatus, useAllocations } from '../api';
+import { usePermissions } from '@/lib/hooks/use-permissions';
+import { useAdminAllocationStatus, useAllocations, useStudents } from '../api';
 
 const STATUS_OPTIONS = [
   { label: 'All', value: 'all' },
@@ -17,6 +18,7 @@ const STATUS_OPTIONS = [
   { label: 'Rejected', value: 'rejected' },
   { label: 'Cancelled', value: 'cancelled' },
 ];
+const LIVE = ['assigned', 'accepted', 'active'];
 
 /** Admin-permitted transitions (teacher handles accept/reject). */
 const NEXT: Record<string, string[]> = {
@@ -27,36 +29,85 @@ const NEXT: Record<string, string[]> = {
 
 export function AllocationsScreen() {
   const router = useRouter();
+  const [tab, setTab] = React.useState('awaiting');
   const [status, setStatus] = React.useState('all');
-  const q = useAllocations({ status });
-  const docs = q.data?.docs ?? [];
+  const [search, setSearch] = React.useState('');
+  const debounced = useDebounced(search.trim());
+  const all = useAllocations({ status: 'all' });
+  const filtered = useAllocations({ status });
+  const students = useStudents({ status: 'active', search: debounced });
+
+  const liveStudentIds = new Set((all.data?.docs ?? []).filter(a => LIVE.includes(a.status)).map(a => String(a.student?.id ?? (a as any).studentId)));
+  const waiting = (students.data?.docs ?? []).filter(s => !liveStudentIds.has(String(s.id)));
+  const docs = filtered.data?.docs ?? [];
+  const busy = tab === 'awaiting' ? students.isLoading || all.isLoading : filtered.isLoading;
+  const refetch = () => {
+    void all.refetch();
+    void filtered.refetch();
+    void students.refetch();
+  };
 
   return (
     <Screen
-      title="Allocations"
-      subtitle={`${q.data?.totalDocs ?? 0} allocations`}
+      title="Allocation"
+      subtitle={tab === 'awaiting' ? `${waiting.length} students awaiting a teacher` : `${filtered.data?.totalDocs ?? 0} allocations`}
       onBack={() => router.back()}
-      refreshing={q.isRefetching}
-      onRefresh={() => q.refetch()}
+      refreshing={all.isRefetching || filtered.isRefetching}
+      onRefresh={refetch}
     >
-      <Chips options={STATUS_OPTIONS} value={status} onChange={setStatus} />
-      <QueryState
-        isLoading={q.isLoading}
-        error={q.isError ? getErrorMessage(q.error) : null}
-        onRetry={() => q.refetch()}
-        isEmpty={docs.length === 0}
-        emptyTitle="No allocations"
-        emptyMessage="Allocate a matching teacher from a student's page."
-      >
-        {docs.map(a => <AllocationRow key={a.id} item={a} />)}
-      </QueryState>
+      <Chips
+        options={[{ label: `Awaiting (${busy ? '…' : waiting.length})`, value: 'awaiting' }, { label: 'Allocated', value: 'allocated' }]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === 'awaiting'
+        ? (
+            <>
+              <SearchBar placeholder="Search student name or phone" value={search} onChangeText={setSearch} />
+              <QueryState
+                isLoading={busy}
+                error={students.isError ? getErrorMessage(students.error) : null}
+                onRetry={refetch}
+                isEmpty={waiting.length === 0}
+                emptyTitle="Everyone is allocated"
+                emptyMessage="Students without a live teacher will appear here."
+              >
+                {waiting.map(s => (
+                  <Card key={s.id} onPress={() => router.push(`/admin/student/${s.id}` as any)}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={{ fontWeight: '700', color: COLORS.text, flex: 1 }}>{s.name}</Text>
+                      <Text style={{ fontSize: 12, color: COLORS.navy, fontWeight: '700' }}>Allocate ›</Text>
+                    </View>
+                    <Text style={{ fontSize: 12, color: COLORS.muted, marginTop: 3 }}>{[s.studentClass, (s.subjects ?? []).join(', ')].filter(Boolean).join(' • ')}</Text>
+                    <Text style={{ fontSize: 12, color: COLORS.muted, marginTop: 2 }}>{[s.phoneNumber, s.locality].filter(Boolean).join(' • ')}</Text>
+                  </Card>
+                ))}
+              </QueryState>
+            </>
+          )
+        : (
+            <>
+              <Chips options={STATUS_OPTIONS} value={status} onChange={setStatus} />
+              <QueryState
+                isLoading={busy}
+                error={filtered.isError ? getErrorMessage(filtered.error) : null}
+                onRetry={() => filtered.refetch()}
+                isEmpty={docs.length === 0}
+                emptyTitle="No allocations"
+                emptyMessage="Allocate a matching teacher from the Awaiting tab."
+              >
+                {docs.map(a => <AllocationRow key={a.id} item={a} />)}
+              </QueryState>
+            </>
+          )}
     </Screen>
   );
 }
 
 function AllocationRow({ item }: { item: Allocation }) {
+  const { can } = usePermissions();
   const mutation = useAdminAllocationStatus();
-  const next = NEXT[item.status] ?? [];
+  const next = can('allocation', 'write') ? (NEXT[item.status] ?? []) : [];
 
   const change = (to: string) => {
     const run = () =>

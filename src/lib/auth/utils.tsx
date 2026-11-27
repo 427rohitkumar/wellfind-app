@@ -10,6 +10,9 @@ export type AuthUser = {
   email: string;
   role: UserRole | string;
   status?: string;
+  name?: string;
+  avatar?: string | null;
+  permissions?: Record<string, 'read' | 'write'>;
 };
 
 export type TokenType = {
@@ -25,6 +28,17 @@ export const getStoredUser = () => getItem<AuthUser>(USER);
 export const setStoredUser = (value: AuthUser) => setItem<AuthUser>(USER, value);
 export const removeStoredUser = () => removeItem(USER);
 
+export const STAFF_ROLES = [
+  'super_admin',
+  'admin',
+  'operations_manager',
+  'student_counselor',
+  'teacher_coordinator',
+  'finance_manager',
+  'marketing_analyst',
+  'support_executive',
+];
+
 export function isAdminRole(role?: string | null) {
-  return role === 'super_admin' || role === 'admin';
+  return !!role && STAFF_ROLES.includes(role);
 }

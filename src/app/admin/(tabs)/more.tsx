@@ -1,1 +1,3 @@
-export { MoreScreen as default } from '@/features/admin/screens/more-screen';
+export default function MoreRoute() {
+  return null;
+}

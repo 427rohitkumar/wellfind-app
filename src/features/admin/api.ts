@@ -1,8 +1,10 @@
+/* eslint-disable max-lines-per-function */
 import type { Allocation, Paginated } from '@/features/teacher/api';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { client, unwrap } from '@/lib/api/client';
+import { useQuery } from '@/lib/api/use-query';
 
 export type { Allocation, Paginated };
 
@@ -206,15 +208,23 @@ export function useEvaluations(enquiryId: number) {
   });
 }
 
-export function useTeachers(params: { search?: string } = {}) {
+export function useTeachers(params: { search?: string; status?: string; availabilityStatus?: string } = {}) {
   return useQuery({
     queryKey: ['admin', 'teachers', params],
     queryFn: async () => {
+      const where: Record<string, any> = {};
+      if (params.search) {
+        where.name = { like: params.search };
+      }
+      const avail = params.availabilityStatus ?? params.status;
+      if (avail && avail !== 'all') {
+        where.availabilityStatus = { equals: avail };
+      }
       const res = await client.get('/api/teachers', {
         params: cleanParams({
           limit: 100,
-          ...(params.search
-            ? { where: JSON.stringify({ name: { like: params.search } }) }
+          ...(Object.keys(where).length > 0
+            ? { where: JSON.stringify(where) }
             : {}),
         }),
       });
@@ -310,11 +320,16 @@ export function useCrmDashboardData(dateRange: DateRange = '30d') {
 
       const now = new Date();
       let periodStart: Date | null = null;
-      if (dateRange === 'today') periodStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      else if (dateRange === '7d') periodStart = new Date(now.getTime() - 6 * 86400000);
-      else if (dateRange === '30d') periodStart = new Date(now.getTime() - 29 * 86400000);
-      else if (dateRange === 'month') periodStart = new Date(now.getFullYear(), now.getMonth(), 1);
-      else if (dateRange === 'year') periodStart = new Date(now.getFullYear(), 0, 1);
+      if (dateRange === 'today')
+        periodStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      else if (dateRange === '7d')
+        periodStart = new Date(now.getTime() - 6 * 86400000);
+      else if (dateRange === '30d')
+        periodStart = new Date(now.getTime() - 29 * 86400000);
+      else if (dateRange === 'month')
+        periodStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      else if (dateRange === 'year')
+        periodStart = new Date(now.getFullYear(), 0, 1);
 
       const inPeriod = (v?: string | null) => !periodStart || (v && new Date(v) >= periodStart);
 
@@ -324,7 +339,7 @@ export function useCrmDashboardData(dateRange: DateRange = '30d') {
 
       // Unique allocated students
       const allocatedStudentIds = new Set(
-        allocations.filter(a => a.status === 'active' || a.status === 'assigned').map(a => typeof a.student === 'object' ? a.student?.id : a.student).filter(Boolean)
+        allocations.filter(a => a.status === 'active' || a.status === 'assigned').map(a => typeof a.student === 'object' ? a.student?.id : a.student).filter(Boolean),
       );
 
       const studentsAwaiting = students.filter(s => s.allocationStatus === 'unallocated' || !s.allocatedTeacher);
@@ -336,11 +351,14 @@ export function useCrmDashboardData(dateRange: DateRange = '30d') {
       const classCategories = ['Nursery', 'LKG', 'UKG', ...Array.from({ length: 10 }, (_, i) => `Class ${i + 1}`)];
       const classDistribution = classCategories.map(cat => ({
         label: cat,
-        value: students.filter(s => {
+        value: students.filter((s) => {
           const norm = String(s.studentClass || '').trim().toLowerCase().replace(/[-_]/g, ' ');
-          if (['nursery', 'pre nursery', 'pre-nursery'].includes(norm)) return cat === 'Nursery';
-          if (norm === 'lkg') return cat === 'LKG';
-          if (norm === 'ukg') return cat === 'UKG';
+          if (['nursery', 'pre nursery', 'pre-nursery'].includes(norm))
+            return cat === 'Nursery';
+          if (norm === 'lkg')
+            return cat === 'LKG';
+          if (norm === 'ukg')
+            return cat === 'UKG';
           const match = norm.match(/(?:class|grade|standard)?\s*(\d{1,2})/);
           return match ? `Class ${Number(match[1])}` === cat : false;
         }).length,
@@ -352,12 +370,16 @@ export function useCrmDashboardData(dateRange: DateRange = '30d') {
       const boardDistribution = boardCategories.map((cat, idx) => ({
         label: cat,
         color: boardColors[idx],
-        value: students.filter(s => {
+        value: students.filter((s) => {
           const norm = String(s.board || s.educationBoard || '').trim().toLowerCase();
-          if (norm.includes('cbse')) return cat === 'CBSE';
-          if (norm.includes('icse')) return cat === 'ICSE';
-          if (norm.includes('bihar') || norm.includes('bseb')) return cat === 'BSEB';
-          if (norm) return cat === 'Other';
+          if (norm.includes('cbse'))
+            return cat === 'CBSE';
+          if (norm.includes('icse'))
+            return cat === 'ICSE';
+          if (norm.includes('bihar') || norm.includes('bseb'))
+            return cat === 'BSEB';
+          if (norm)
+            return cat === 'Other';
           return cat === 'Not Specified';
         }).length,
       }));
