@@ -77,7 +77,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   slug: 'wellfind-academic',
   version: Env.EXPO_PUBLIC_VERSION.toString(),
   orientation: 'portrait',
-  icon: './assets/icon.png',
+  icon: './assets/icon-logo-wellfind.png',
   userInterfaceStyle: 'automatic',
   newArchEnabled: true,
   updates: {
@@ -96,7 +96,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     adaptiveIcon: {
-      foregroundImage: './assets/adaptive-icon.png',
+      foregroundImage: './assets/icon-logo-wellfind.png',
       backgroundColor: '#101D36',
     },
     package: Env.EXPO_PUBLIC_PACKAGE,
