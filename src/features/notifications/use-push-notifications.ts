@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
 import { useRootNavigationState, useRouter } from 'expo-router';
 import * as React from 'react';
+import { AppState } from 'react-native';
 
 import { useAuthStore } from '@/features/auth/use-auth-store';
 import { client } from '@/lib/api/client';
@@ -54,9 +55,16 @@ export function usePushNotifications() {
     const receivedSub = Notifications.addNotificationReceivedListener(() => {
       queryClient.invalidateQueries({ queryKey: notificationKeys.all });
     });
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        registerForPush();
+        queryClient.invalidateQueries({ queryKey: notificationKeys.all });
+      }
+    });
     return () => {
       tokenSub.remove();
       receivedSub.remove();
+      appStateSub.remove();
     };
   }, [signedIn, queryClient]);
 

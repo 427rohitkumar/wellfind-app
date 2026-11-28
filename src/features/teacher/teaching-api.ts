@@ -8,6 +8,8 @@ export type Session = { id: number; day: string; startTime: string; endTime: str
 export type Work = {
   id: number;
   kind: 'assignment' | 'test';
+  /** Set for tests only. */
+  period?: 'weekly' | 'monthly' | 'other' | null;
   title: string;
   description: string | null;
   dueDate: string | null;
@@ -47,6 +49,7 @@ export type StudentDetail = {
       iqLevel: string;
       creativityLevel: string;
       academicLevel: string;
+      extraScores?: { label: string; score: number; level: string | null }[];
       hoursPerWeek: number | null;
       recommendation: string | null;
       strengths: string | null;

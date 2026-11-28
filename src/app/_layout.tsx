@@ -130,6 +130,8 @@ export default function RootLayout() {
         <Stack.Screen name="(app)" options={{ headerShown: false }} />
         <Stack.Screen name="admin" options={{ headerShown: false }} />
         <Stack.Screen name="teacher-student/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="entry-tests" options={{ headerShown: false }} />
+        <Stack.Screen name="entry-test/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="notifications" options={{ headerShown: false }} />
         <Stack.Screen name="delete-account" options={{ headerShown: false }} />
         <Stack.Screen name="login" options={{ headerShown: false }} />

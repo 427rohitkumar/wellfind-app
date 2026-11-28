@@ -485,8 +485,8 @@ export function PayoutMethodsScreen() {
         <View style={styles.trustCard}>
           <ShieldCheck color={COLORS.teal} size={20} style={{ marginTop: 2 }} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.trustTitle}>Bank-Grade 256-bit Encryption</Text>
-            <Text style={styles.trustSub}>Account numbers and payment details are encrypted and securely stored.</Text>
+            <Text style={styles.trustTitle}>Verified Payout Details</Text>
+            <Text style={styles.trustSub}>Used only for your approved fee payouts. Keep your primary method up to date.</Text>
           </View>
         </View>
 

@@ -4,6 +4,8 @@ Teacher and admin mobile app. Expo SDK 54, React Native 0.81, TypeScript (strict
 
 Workspace map: `../AGENTS.md`. Find screens and files: Grep `../docs/index/app.md`; by feature: `../docs/FEATURE_MAP.md`. Setup and environments: `README.md`.
 
+Before any feature, fix or issue: check saved audits in `../docs/audits/` (steps: "Audits" in `../AGENTS.md`).
+
 ## Stack and layout
 
 Expo Router 6 · Uniwind/Tailwind (most screens use `components/wf`) · Zustand (auth) · React Query with persisted cache · TanStack Form + Zod · MMKV · axios · Jest + RTL.

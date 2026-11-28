@@ -112,6 +112,7 @@ function Assessment({ d }: { d: StudentDetail }) {
     ['IQ level', r.iqScore, r.iqLevel],
     ['Creativity', r.creativityScore, r.creativityLevel],
     ['Academic level', r.academicScore, r.academicLevel],
+    ...(r.extraScores ?? []).map(x => [x.label, x.score, x.level ?? ''] as const),
   ] as const;
   return (
     <Card>

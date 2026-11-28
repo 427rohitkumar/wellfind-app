@@ -1,3 +1,4 @@
+/* eslint-disable max-lines-per-function */
 import { useRouter } from 'expo-router';
 import * as React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -7,6 +8,7 @@ import {
   ChevronRight,
   ClipboardList,
   Close,
+  Flask,
   Landmark,
   LogOut,
   UserRound,
@@ -77,6 +79,21 @@ export function TeacherMoreSheet({
                 <ChevronRight color="#94A3B8" size={18} />
               </Pressable>
             )}
+
+        <Pressable
+          onPress={() => {
+            onClose();
+            router.push('/entry-tests' as any);
+          }}
+          style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#F1F5F9' }]}
+        >
+          <View style={styles.icon}><Flask color={COLORS.navy} size={18} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.label}>Entry Tests</Text>
+            <Text style={styles.rowSub}>Tests allocated to you and their results</Text>
+          </View>
+          <ChevronRight color="#94A3B8" size={18} />
+        </Pressable>
 
         <Pressable
           onPress={() => {

@@ -27,6 +27,13 @@ const SESSION_STATUS = [
   { label: 'Cancelled', value: 'cancelled' },
 ];
 const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const TEST_PERIODS = [
+  { label: 'Weekly', value: 'weekly' },
+  { label: 'Monthly', value: 'monthly' },
+  { label: 'Other', value: 'other' },
+];
+const TEST_TYPE = { weekly: 'Weekly test', monthly: 'Monthly test', other: 'Class test' } as const;
+const workType = (w: Work) => (w.kind === 'test' ? TEST_TYPE[w.period ?? 'other'] : 'Assignment');
 const fail = (e: unknown) => showMessage({ message: getErrorMessage(e), type: 'danger' });
 
 /** Bottom-sheet shell used by every editor on this screen. */
@@ -264,7 +271,7 @@ export function WorkTab({ id, detail }: { id: number; detail: StudentDetail }) {
               <Text style={{ fontWeight: '700', color: COLORS.text, flex: 1 }}>{w.title}</Text>
               <Badge label={label(w.status)} tone={WORK_TONE[w.status]} />
             </View>
-            <Text style={{ color: COLORS.muted, fontSize: 12, marginTop: 3 }}>{`${w.kind === 'test' ? 'Class test' : 'Assignment'}${w.dueDate ? ` · due ${formatDate(w.dueDate)}` : ''}`}</Text>
+            <Text style={{ color: COLORS.muted, fontSize: 12, marginTop: 3 }}>{`${workType(w)}${w.dueDate ? ` · ${w.kind === 'test' ? 'on' : 'due'} ${formatDate(w.dueDate)}` : ''}`}</Text>
             {w.description ? <Text style={{ color: COLORS.muted, fontSize: 12, marginTop: 2 }}>{w.description}</Text> : null}
             {w.marks != null ? <Text style={{ fontWeight: '800', color: COLORS.text, marginTop: 4 }}>{`${w.marks}${w.maxMarks ? ` / ${w.maxMarks}` : ''} marks`}</Text> : null}
             {w.feedback ? <Text style={{ color: COLORS.muted, fontSize: 12, marginTop: 2 }}>{`Feedback: ${w.feedback}`}</Text> : null}
@@ -288,14 +295,15 @@ export function WorkTab({ id, detail }: { id: number; detail: StudentDetail }) {
 
 function NewWorkSheet({ id, onClose }: { id: number; onClose: () => void }) {
   const save = useSaveWork();
-  const [f, setF] = React.useState({ kind: 'assignment', title: '', description: '', dueDate: '', maxMarks: '' });
+  const [f, setF] = React.useState({ kind: 'assignment', period: 'weekly', title: '', description: '', dueDate: '', maxMarks: '' });
+  const isTest = f.kind === 'test';
   const submit = () => {
     if (!f.title.trim()) {
       showMessage({ message: 'Enter a title.', type: 'warning' });
       return;
     }
     save.mutate(
-      { id, body: { kind: f.kind, title: f.title, description: f.description, ...(f.dueDate ? { dueDate: f.dueDate } : {}), ...(f.maxMarks ? { maxMarks: Number(f.maxMarks) } : {}) } },
+      { id, body: { kind: f.kind, ...(isTest ? { period: f.period } : {}), title: f.title, description: f.description, ...(f.dueDate ? { dueDate: f.dueDate } : {}), ...(f.maxMarks ? { maxMarks: Number(f.maxMarks) } : {}) } },
       { onSuccess: () => {
         showMessage({ message: 'Added', type: 'success' });
         onClose();
@@ -305,10 +313,11 @@ function NewWorkSheet({ id, onClose }: { id: number; onClose: () => void }) {
   return (
     <Sheet title="Give work" subtitle="An assignment or a class test for this student." onClose={onClose}>
       <Chips options={[{ label: 'Assignment', value: 'assignment' }, { label: 'Class test', value: 'test' }]} value={f.kind} onChange={v => setF(x => ({ ...x, kind: v }))} />
+      {isTest ? <Chips options={TEST_PERIODS} value={f.period} onChange={v => setF(x => ({ ...x, period: v }))} /> : null}
       <Field label="Title" value={f.title} onChangeText={v => setF(x => ({ ...x, title: v }))} placeholder="e.g. Chapter 3 exercise" />
-      <Field label="Details (optional)" multiline value={f.description} onChangeText={v => setF(x => ({ ...x, description: v }))} />
+      <Field label={isTest ? 'Chapters / topics (optional)' : 'Details (optional)'} multiline value={f.description} onChangeText={v => setF(x => ({ ...x, description: v }))} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <View style={{ flex: 1 }}><Field label="Due date (YYYY-MM-DD)" value={f.dueDate} onChangeText={v => setF(x => ({ ...x, dueDate: v }))} /></View>
+        <View style={{ flex: 1 }}><Field label={isTest ? 'Test date (YYYY-MM-DD)' : 'Due date (YYYY-MM-DD)'} value={f.dueDate} onChangeText={v => setF(x => ({ ...x, dueDate: v }))} /></View>
         <View style={{ flex: 1 }}><Field label="Maximum marks" keyboardType="numeric" value={f.maxMarks} onChangeText={v => setF(x => ({ ...x, maxMarks: v }))} /></View>
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>

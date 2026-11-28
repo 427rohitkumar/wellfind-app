@@ -124,17 +124,17 @@ export function TestDetailScreen() {
             <Card>
               {t.mode === 'physical' && (
                 <>
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.muted, marginBottom: 6 }}>Tester</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.muted, marginBottom: 6 }}>Teacher</Text>
                   {writable && !done
                     ? (
                         <Chips
                           options={[{ label: 'Unassigned', value: '' }, ...(testers.data ?? []).map(x => ({ label: x.name, value: String(x.id) }))]}
                           value={t.tester ? String(t.tester.id) : ''}
-                          onChange={v => run({ tester: v ? Number(v) : null }, 'Tester updated.')}
+                          onChange={v => run({ tester: v ? Number(v) : null }, 'Teacher updated.')}
                         />
                       )
                     : (
-                        <InfoRow label="Tester" value={t.tester?.email} />
+                        <InfoRow label="Teacher" value={t.tester?.email} />
                       )}
                 </>
               )}
@@ -160,7 +160,7 @@ export function TestDetailScreen() {
                   )}
             </Card>
 
-            {writable && t.status === 'scheduled' && <Button label="Mark test as conducted" loading={update.isPending} onPress={() => run({ status: 'conducted' }, 'Marked as conducted.')} style={{ marginTop: 12 }} />}
+            {writable && t.mode === 'digital' && t.status === 'scheduled' && <Button label="Mark test as conducted" loading={update.isPending} onPress={() => run({ status: 'conducted' }, 'Marked as conducted.')} style={{ marginTop: 12 }} />}
 
             {(t.status === 'conducted' || t.status === 'report_ready') && (
               <>
@@ -185,36 +185,39 @@ export function TestDetailScreen() {
                               </View>
                             );
                           })}
+                          {(t.report.extraScores ?? []).map(x => <InfoRow key={x.label} label={x.label} value={`${x.score}/100`} />)}
                           <InfoRow label="Hours / week" value={t.report.hoursPerWeek} />
                           <InfoRow label="Strengths" value={t.report.strengths} />
                           <InfoRow label="Improvement areas" value={t.report.improvementAreas} />
                           <InfoRow label="Guidance" value={t.report.recommendation} />
-                          <InfoRow label="Tester notes" value={t.report.testerNotes} />
+                          <InfoRow label="Teacher notes" value={t.report.testerNotes} />
                           <InfoRow label="Published" value={formatDateTime(t.report.reportedAt)} />
                         </>
                       )
-                    : writable
-                      ? (
-                          <>
-                            <View style={{ flexDirection: 'row', gap: 8 }}>
-                              <View style={{ flex: 1 }}><Field label="IQ /100" keyboardType="numeric" value={val('iqScore', t.report?.iqScore)} onChangeText={v => setRep(r => ({ ...r, iqScore: v }))} /></View>
-                              <View style={{ flex: 1 }}><Field label="Creativity /100" keyboardType="numeric" value={val('creativityScore', t.report?.creativityScore)} onChangeText={v => setRep(r => ({ ...r, creativityScore: v }))} /></View>
-                              <View style={{ flex: 1 }}><Field label="Academic /100" keyboardType="numeric" value={val('academicScore', t.report?.academicScore)} onChangeText={v => setRep(r => ({ ...r, academicScore: v }))} /></View>
-                            </View>
-                            <Field label="Hours per week suggested" keyboardType="numeric" value={val('hoursPerWeek', t.report?.hoursPerWeek)} onChangeText={v => setRep(r => ({ ...r, hoursPerWeek: v }))} />
-                            <Field label="Strengths" multiline value={val('strengths', t.report?.strengths)} onChangeText={v => setRep(r => ({ ...r, strengths: v }))} />
-                            <Field label="Improvement areas" multiline value={val('improvementAreas', t.report?.improvementAreas)} onChangeText={v => setRep(r => ({ ...r, improvementAreas: v }))} />
-                            <Field label="Guidance for the teacher" multiline value={val('recommendation', t.report?.recommendation)} onChangeText={v => setRep(r => ({ ...r, recommendation: v }))} />
-                            <Field label="Tester notes (internal)" multiline value={val('testerNotes', t.report?.testerNotes)} onChangeText={v => setRep(r => ({ ...r, testerNotes: v }))} />
-                            <View style={{ flexDirection: 'row', gap: 8 }}>
-                              <Button label="Save draft" variant="outline" style={{ flex: 1 }} loading={update.isPending} onPress={() => saveReport(false)} />
-                              <Button label="Publish report" style={{ flex: 1 }} loading={update.isPending} onPress={() => saveReport(true)} />
-                            </View>
-                          </>
-                        )
-                      : (
-                          <Text style={{ color: COLORS.muted }}>The report is still being prepared.</Text>
-                        )}
+                    : t.mode === 'physical'
+                      ? <Text style={{ color: COLORS.muted }}>The allocated teacher enters the result. It appears here once submitted.</Text>
+                      : writable
+                        ? (
+                            <>
+                              <View style={{ flexDirection: 'row', gap: 8 }}>
+                                <View style={{ flex: 1 }}><Field label="IQ /100" keyboardType="numeric" value={val('iqScore', t.report?.iqScore)} onChangeText={v => setRep(r => ({ ...r, iqScore: v }))} /></View>
+                                <View style={{ flex: 1 }}><Field label="Creativity /100" keyboardType="numeric" value={val('creativityScore', t.report?.creativityScore)} onChangeText={v => setRep(r => ({ ...r, creativityScore: v }))} /></View>
+                                <View style={{ flex: 1 }}><Field label="Academic /100" keyboardType="numeric" value={val('academicScore', t.report?.academicScore)} onChangeText={v => setRep(r => ({ ...r, academicScore: v }))} /></View>
+                              </View>
+                              <Field label="Hours per week suggested" keyboardType="numeric" value={val('hoursPerWeek', t.report?.hoursPerWeek)} onChangeText={v => setRep(r => ({ ...r, hoursPerWeek: v }))} />
+                              <Field label="Strengths" multiline value={val('strengths', t.report?.strengths)} onChangeText={v => setRep(r => ({ ...r, strengths: v }))} />
+                              <Field label="Improvement areas" multiline value={val('improvementAreas', t.report?.improvementAreas)} onChangeText={v => setRep(r => ({ ...r, improvementAreas: v }))} />
+                              <Field label="Guidance for the teacher" multiline value={val('recommendation', t.report?.recommendation)} onChangeText={v => setRep(r => ({ ...r, recommendation: v }))} />
+                              <Field label="Tester notes (internal)" multiline value={val('testerNotes', t.report?.testerNotes)} onChangeText={v => setRep(r => ({ ...r, testerNotes: v }))} />
+                              <View style={{ flexDirection: 'row', gap: 8 }}>
+                                <Button label="Save draft" variant="outline" style={{ flex: 1 }} loading={update.isPending} onPress={() => saveReport(false)} />
+                                <Button label="Publish report" style={{ flex: 1 }} loading={update.isPending} onPress={() => saveReport(true)} />
+                              </View>
+                            </>
+                          )
+                        : (
+                            <Text style={{ color: COLORS.muted }}>The report is still being prepared.</Text>
+                          )}
                 </Card>
               </>
             )}

@@ -1,6 +1,7 @@
 import { Redirect, Tabs } from 'expo-router';
 import * as React from 'react';
 import { Platform, Pressable, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   ClipboardList,
@@ -22,6 +23,8 @@ const INACTIVE = '#64748B';
 export default function TabLayout() {
   const status = useAuth.use.status();
   const user = useAuth.use.user();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 28 : 10);
   const [menuOpen, setMenuOpen] = React.useState(false);
 
   const me = useTeacherMe();
@@ -46,7 +49,7 @@ export default function TabLayout() {
           headerShown: false,
           tabBarActiveTintColor: ACTIVE,
           tabBarInactiveTintColor: INACTIVE,
-          tabBarStyle: styles.tabBar,
+          tabBarStyle: [styles.tabBar, { height: 56 + bottomInset, paddingBottom: bottomInset }],
           tabBarLabelStyle: styles.tabBarLabel,
           tabBarItemStyle: styles.tabBarItem,
         }}
@@ -121,9 +124,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopColor: '#E2E8F0',
     borderTopWidth: 1,
-    height: Platform.OS === 'ios' ? 88 : 66,
     paddingTop: 8,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 10,
     elevation: 8,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: -2 },

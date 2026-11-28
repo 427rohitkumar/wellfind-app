@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import * as React from 'react';
 import { Platform, Pressable, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Award, ClipboardList, Dots, House, Users } from '@/components/ui/icons';
 import { AdminMoreSheet } from '@/features/admin/admin-menu';
@@ -11,6 +12,8 @@ const INACTIVE = '#64748B';
 
 export default function AdminTabs() {
   const { can } = usePermissions();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 28 : 10);
   const [menuOpen, setMenuOpen] = React.useState(false);
 
   const show = {
@@ -27,7 +30,7 @@ export default function AdminTabs() {
           headerShown: false,
           tabBarActiveTintColor: ACTIVE,
           tabBarInactiveTintColor: INACTIVE,
-          tabBarStyle: styles.tabBar,
+          tabBarStyle: [styles.tabBar, { height: 56 + bottomInset, paddingBottom: bottomInset }],
           tabBarLabelStyle: styles.tabBarLabel,
         }}
       >
@@ -61,9 +64,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopColor: '#E2E8F0',
     borderTopWidth: 1,
-    height: Platform.OS === 'ios' ? 88 : 66,
     paddingTop: 8,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 10,
   },
   tabBarLabel: { fontFamily: 'Inter', fontSize: 11, fontWeight: '600' },
   moreBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },

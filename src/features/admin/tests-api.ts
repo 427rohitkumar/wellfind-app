@@ -10,6 +10,7 @@ export type TestReport = {
   iqLevel: string | null;
   creativityLevel: string | null;
   academicLevel: string | null;
+  extraScores?: { label: string; score: number; level: string | null }[];
   strengths: string | null;
   improvementAreas: string | null;
   recommendation: string | null;
