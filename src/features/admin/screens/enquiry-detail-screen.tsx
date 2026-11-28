@@ -129,6 +129,20 @@ export function EnquiryDetailScreen() {
                   <InfoRow label="Timing" value={e.preferredTiming} />
                   <InfoRow label="Budget" value={e.budgetRange} />
                   <InfoRow label="Source" value={prettify(e.enquirySource)} />
+                  <InfoRow
+                    label="Enquiry type"
+                    value={
+                      e.inquiryIntent === 'test_and_tutor'
+                        ? `Assessment Test + Tutor${
+                          e.preferredTestMode === 'digital'
+                            ? ' (Online ₹49)'
+                            : e.preferredTestMode === 'physical'
+                              ? ' (Offline ₹99)'
+                              : ''
+                        }`
+                        : 'Direct Tutor Enquiry'
+                    }
+                  />
                   <InfoRow label="Received" value={formatDate(e.createdAt)} />
                   <InfoRow label="Parent notes" value={e.additionalNotes} />
                 </Card>

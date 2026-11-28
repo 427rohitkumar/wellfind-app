@@ -5,6 +5,7 @@ import { Image } from 'expo-image';
 import * as React from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -52,6 +53,29 @@ export function LoginForm({
 }: LoginFormProps) {
   const [isPasswordVisible, setIsPasswordVisible] = React.useState(false);
   const [rememberMe, setRememberMe] = React.useState(false);
+  const [keyboardOpen, setKeyboardOpen] = React.useState(false);
+  const scrollRef = React.useRef<ScrollView>(null);
+
+  React.useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+    const showSub = Keyboard.addListener(showEvent, () => {
+      setKeyboardOpen(true);
+      scrollTimer = setTimeout(() => {
+        scrollRef.current?.scrollToEnd({ animated: true });
+      }, 60);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardOpen(false);
+    });
+    return () => {
+      if (scrollTimer)
+        clearTimeout(scrollTimer);
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const form = useForm({
     defaultValues: {
@@ -71,17 +95,21 @@ export function LoginForm({
     <View style={styles.screenContainer}>
       <KeyboardAvoidingView
         style={styles.keyboardView}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          ref={scrollRef}
+          contentContainerStyle={[
+            styles.scrollContent,
+            keyboardOpen && styles.scrollContentKeyboard,
+          ]}
           showsVerticalScrollIndicator={false}
           bounces={false}
           keyboardShouldPersistTaps="handled"
         >
           {/* Centered card container for vertical and horizontal balance */}
           <View style={styles.centerContainer}>
-            <HeroSection />
+            <HeroSection compact={keyboardOpen} />
 
             <View style={styles.formContent}>
               <Text testID="form-title" style={styles.tagline}>
@@ -172,9 +200,9 @@ export function LoginForm({
   );
 }
 
-function HeroSection() {
+function HeroSection({ compact }: { compact?: boolean }) {
   return (
-    <View style={styles.heroContainer}>
+    <View style={[styles.heroContainer, compact && styles.heroContainerCompact]}>
       <Image
         source={HERO_ILLUSTRATION}
         style={styles.heroImage}
@@ -272,6 +300,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28, // Generous left and right padding!
     paddingVertical: 28,
   },
+  scrollContentKeyboard: {
+    justifyContent: 'flex-start',
+    paddingTop: 12,
+    paddingBottom: 24,
+  },
   centerContainer: {
     width: '100%',
     maxWidth: 400,
@@ -285,6 +318,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
+  },
+  heroContainerCompact: {
+    height: 110,
+    marginBottom: 2,
   },
   heroImage: {
     width: '100%',

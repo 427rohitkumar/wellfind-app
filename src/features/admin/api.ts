@@ -23,6 +23,8 @@ export type StudentEnquiry = {
   budgetRange?: string | null;
   additionalNotes?: string | null;
   enquirySource?: string | null;
+  inquiryIntent?: 'tutor_only' | 'test_and_tutor' | null;
+  preferredTestMode?: 'digital' | 'physical' | null;
   enquiryStatus: string;
   adminNotes?: string | null;
   createdAt: string;

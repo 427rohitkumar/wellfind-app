@@ -126,7 +126,17 @@ export function EnquiriesScreen() {
                   {[e.studentClass, (e.subjects ?? []).join(', ')].filter(Boolean).join(' • ')}
                 </Text>
                 <Text style={styles.cardMeta}>
-                  {`${e.phoneNumber} • ${formatDate(e.createdAt)}`}
+                  {`${e.phoneNumber} • ${formatDate(e.createdAt)}${
+                    e.inquiryIntent === 'test_and_tutor'
+                      ? ` • Test + Tutor${
+                        e.preferredTestMode === 'digital'
+                          ? ' (Online ₹49)'
+                          : e.preferredTestMode === 'physical'
+                            ? ' (Offline ₹99)'
+                            : ''
+                      }`
+                      : ''
+                  }`}
                 </Text>
               </Card>
             ))
