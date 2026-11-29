@@ -34,11 +34,15 @@ export type StudentDetail = {
     customSubject: string | null;
     locality: string;
     customLocality: string | null;
+    fullAddress?: string | null;
+    addressLandmark?: string | null;
+    pincode?: string | null;
     preferredTiming: string;
     learningNotes: string | null;
     parentName: string | null;
     phoneNumber: string | null;
   };
+  learningTargets?: { id?: string | null; title: string; period: string; targetDate: string | null; status: string; notes: string | null }[];
   assessment: {
     status: string;
     mode: string;

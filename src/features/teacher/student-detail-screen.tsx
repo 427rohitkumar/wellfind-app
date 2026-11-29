@@ -88,6 +88,16 @@ function Overview({ d }: { d: StudentDetail }) {
       <Card>
         <InfoRow label="Student" value={s.name} />
         <InfoRow label="Area" value={place} />
+        <InfoRow
+          label="Full address"
+          value={
+            s.fullAddress
+              ? [s.fullAddress, s.addressLandmark ? `Landmark: ${s.addressLandmark}` : '', s.pincode ? `PIN: ${s.pincode}` : ''].filter(Boolean).join(' · ')
+              : d.canRecord
+                ? 'Not added yet'
+                : 'Shown after you accept'
+          }
+        />
         <InfoRow label="Parent" value={s.parentName ?? 'Shown after you accept'} />
         {s.phoneNumber
           ? <InfoRow label="Phone" value={s.phoneNumber} />
