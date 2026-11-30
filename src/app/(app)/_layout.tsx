@@ -121,22 +121,23 @@ export default function TabLayout() {
           name="more"
           options={{
             title: 'More',
-            href: isApproved ? undefined : null,
-            tabBarButton: isApproved
-              ? () => (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="More menu"
-                    onPress={() => setMenuOpen(true)}
-                    style={styles.moreBtn}
-                  >
-                    <Dots color={menuOpen ? ACTIVE : INACTIVE} size={24} />
-                    <Text style={[styles.tabBarLabel, { color: menuOpen ? ACTIVE : INACTIVE }]}>
-                      More
-                    </Text>
-                  </Pressable>
-                )
-              : () => null,
+            ...(isApproved
+              ? {
+                  tabBarButton: () => (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="More menu"
+                      onPress={() => setMenuOpen(true)}
+                      style={styles.moreBtn}
+                    >
+                      <Dots color={menuOpen ? ACTIVE : INACTIVE} size={24} />
+                      <Text style={[styles.tabBarLabel, { color: menuOpen ? ACTIVE : INACTIVE }]}>
+                        More
+                      </Text>
+                    </Pressable>
+                  ),
+                }
+              : { href: null }),
           }}
         />
         <Tabs.Screen name="history" options={{ href: null }} />
