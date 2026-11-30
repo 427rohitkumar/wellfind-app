@@ -100,7 +100,7 @@ const _env: z.infer<typeof envSchema> = {
   EXPO_PUBLIC_SCHEME: IDENTITY[APP_ENV].scheme,
   EXPO_PUBLIC_BUNDLE_ID: IDENTITY[APP_ENV].id,
   EXPO_PUBLIC_PACKAGE: IDENTITY[APP_ENV].id,
-  EXPO_PUBLIC_VERSION: packageJSON.version,
+  EXPO_PUBLIC_VERSION: process.env.EXPO_PUBLIC_VERSION?.trim() || packageJSON.version,
   EXPO_PUBLIC_API_URL: API_URL,
   EXPO_OWNER: process.env.EXPO_OWNER,
   EAS_PROJECT_ID: process.env.EAS_PROJECT_ID,

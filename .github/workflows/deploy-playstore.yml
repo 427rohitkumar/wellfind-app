@@ -66,9 +66,12 @@ jobs:
         run: |
           set -euo pipefail
           VERSION_CODE=$((VERSION_OFFSET + GITHUB_RUN_NUMBER))
-          echo "Using ANDROID_VERSION_CODE=$VERSION_CODE"
+          BASE_VERSION=$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')")
+          VERSION_NAME="${BASE_VERSION}.${GITHUB_RUN_NUMBER}"
+          echo "Using ANDROID_VERSION_CODE=$VERSION_CODE, EXPO_PUBLIC_VERSION=$VERSION_NAME"
           echo "ANDROID_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
-          ANDROID_VERSION_CODE="$VERSION_CODE" pnpm expo prebuild --platform android --clean
+          echo "EXPO_PUBLIC_VERSION=$VERSION_NAME" >> "$GITHUB_ENV"
+          ANDROID_VERSION_CODE="$VERSION_CODE" EXPO_PUBLIC_VERSION="$VERSION_NAME" pnpm expo prebuild --platform android --clean
 
       - name: Build signed Android App Bundle (.aab)
         env:
