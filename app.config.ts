@@ -96,8 +96,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     adaptiveIcon: {
-      foregroundImage: './assets/icon-logo-wellfind.png',
-      backgroundColor: '#101D36',
+      foregroundImage: './assets/adaptive-icon-foreground.png',
+      backgroundColor: '#101E37',
     },
     package: Env.EXPO_PUBLIC_PACKAGE,
     // Play Store needs a higher versionCode for every upload: ANDROID_VERSION_CODE=2 pnpm prebuild:production ...
@@ -167,6 +167,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     ['app-icon-badge', appIconBadgeConfig],
     './plugins/with-release-signing',
+    './plugins/with-release-minify',
     './plugins/with-optional-hardware',
     ['react-native-edge-to-edge'],
   ],

@@ -1,11 +1,11 @@
 import { Redirect, Tabs } from 'expo-router';
 import * as React from 'react';
-import { Platform, Pressable, StyleSheet, Text } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  Award,
   ClipboardList,
-  Clock,
   Dots,
   House,
   Users,
@@ -19,7 +19,28 @@ import { isAdminRole } from '@/lib/auth/utils';
 const ACTIVE = '#0D9488';
 const INACTIVE = '#64748B';
 
-/** Teacher portal: Dashboard, Application Status, My Students, Allocation History, Fees & History, and a "⋯" menu. */
+/** Poll application approval status every 5s (and on app foreground) until approved. */
+function useTeacherApprovalSync(enabled: boolean, refetchAll: () => void) {
+  React.useEffect(() => {
+    if (!enabled)
+      return undefined;
+    const timer = setInterval(refetchAll, 5000);
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active')
+        refetchAll();
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [enabled, refetchAll]);
+}
+
+/**
+ * Teacher portal tabs:
+ * - Pending approval: only Dashboard + Application Status.
+ * - Approved: Dashboard, Requirements, My Students, Fees & History, and "More" (Application Status, Entry Tests, Allocation History, Payment Details, Profile).
+ */
 export default function TabLayout() {
   const status = useAuth.use.status();
   const user = useAuth.use.user();
@@ -29,11 +50,14 @@ export default function TabLayout() {
 
   const me = useTeacherMe();
   const app = useMyApplication();
-  const isApproved
-    = me.data?.approvalStatus === 'approved'
-      || me.data?.status === 'approved'
-      || app.data?.approved === true
-      || app.data?.status === 'approved';
+  const isApproved = me.data?.approvalStatus === 'approved' || me.data?.status === 'approved' || app.data?.approved === true || app.data?.status === 'approved';
+
+  const refetchAll = React.useCallback(() => {
+    void app.refetch();
+    void me.refetch();
+  }, [app, me]);
+
+  useTeacherApprovalSync(!isApproved && status === 'signIn' && !isAdminRole(user?.role), refetchAll);
 
   if (status === 'signOut') {
     return <Redirect href="/login" />;
@@ -70,23 +94,25 @@ export default function TabLayout() {
           }}
         />
         <Tabs.Screen
-          name="students"
+          name="requirements"
           options={{
-            title: 'Students',
-            tabBarIcon: ({ color }) => <Users color={color} size={22} />,
+            title: 'Requirements',
+            tabBarIcon: ({ color }) => <Award color={color} size={22} />,
+            href: isApproved ? undefined : null,
           }}
         />
         <Tabs.Screen
-          name="history"
+          name="students"
           options={{
-            title: 'History',
-            tabBarIcon: ({ color }) => <Clock color={color} size={22} />,
+            title: 'My Students',
+            tabBarIcon: ({ color }) => <Users color={color} size={22} />,
+            href: isApproved ? undefined : null,
           }}
         />
         <Tabs.Screen
           name="fees"
           options={{
-            title: 'Fees',
+            title: 'Fees & History',
             tabBarIcon: ({ color }) => <Wallet color={color} size={22} />,
             href: isApproved ? undefined : null,
           }}
@@ -95,21 +121,25 @@ export default function TabLayout() {
           name="more"
           options={{
             title: 'More',
-            tabBarButton: () => (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="More menu"
-                onPress={() => setMenuOpen(true)}
-                style={styles.moreBtn}
-              >
-                <Dots color={menuOpen ? ACTIVE : INACTIVE} size={24} />
-                <Text style={[styles.tabBarLabel, { color: menuOpen ? ACTIVE : INACTIVE }]}>
-                  More
-                </Text>
-              </Pressable>
-            ),
+            href: isApproved ? undefined : null,
+            tabBarButton: isApproved
+              ? () => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="More menu"
+                    onPress={() => setMenuOpen(true)}
+                    style={styles.moreBtn}
+                  >
+                    <Dots color={menuOpen ? ACTIVE : INACTIVE} size={24} />
+                    <Text style={[styles.tabBarLabel, { color: menuOpen ? ACTIVE : INACTIVE }]}>
+                      More
+                    </Text>
+                  </Pressable>
+                )
+              : () => null,
           }}
         />
+        <Tabs.Screen name="history" options={{ href: null }} />
         <Tabs.Screen name="profile" options={{ href: null }} />
         <Tabs.Screen name="payment-details" options={{ href: null }} />
         <Tabs.Screen name="payouts" options={{ href: null }} />

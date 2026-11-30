@@ -87,5 +87,6 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.wellfind.academic
           releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          mappingFile: android/app/build/outputs/mapping/release/mapping.txt
           track: internal
           status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}

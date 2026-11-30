@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ChevronRight,
   ClipboardList,
+  Clock,
   Close,
   Flask,
   Landmark,
@@ -91,6 +92,21 @@ export function TeacherMoreSheet({
           <View style={{ flex: 1 }}>
             <Text style={styles.label}>Entry Tests</Text>
             <Text style={styles.rowSub}>Tests allocated to you and their results</Text>
+          </View>
+          <ChevronRight color="#94A3B8" size={18} />
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            onClose();
+            router.push('/history' as any);
+          }}
+          style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#F1F5F9' }]}
+        >
+          <View style={styles.icon}><Clock color={COLORS.navy} size={18} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.label}>Allocation History</Text>
+            <Text style={styles.rowSub}>Past and current student allocations</Text>
           </View>
           <ChevronRight color="#94A3B8" size={18} />
         </Pressable>
