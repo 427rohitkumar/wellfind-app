@@ -16,8 +16,9 @@ export function LoginScreen() {
   const signIn = useAuthStore.use.signIn();
 
   const onSubmit: LoginFormProps['onSubmit'] = async (data) => {
+    const rememberMe = data.rememberMe ?? true;
     try {
-      const res = await loginRequest(data.email, data.password);
+      const res = await loginRequest(data.email, data.password, rememberMe);
       if (!ALLOWED_ROLES.includes(res.user.role)) {
         showMessage({
           message: 'This app is only for teachers and admins.',
@@ -25,7 +26,7 @@ export function LoginScreen() {
         });
         return;
       }
-      signIn({ access: res.token }, res.user);
+      signIn({ access: res.token }, res.user, rememberMe);
       router.replace('/');
     }
     catch (error) {

@@ -17,7 +17,7 @@ type AuthState = {
   token: TokenType | null;
   user: AuthUser | null;
   status: 'idle' | 'signOut' | 'signIn';
-  signIn: (data: TokenType, user: AuthUser) => void;
+  signIn: (data: TokenType, user: AuthUser, rememberMe?: boolean) => void;
   signOut: () => void;
   setUser: (user: AuthUser) => void;
   hydrate: () => void;
@@ -27,9 +27,15 @@ const _useAuthStore = create<AuthState>((set, get) => ({
   status: 'idle',
   token: null,
   user: null,
-  signIn: (token, user) => {
-    setToken(token);
-    setStoredUser(user);
+  signIn: (token, user, rememberMe = true) => {
+    if (rememberMe) {
+      setToken(token);
+      setStoredUser(user);
+    }
+    else {
+      removeToken();
+      removeStoredUser();
+    }
     set({ status: 'signIn', token, user });
   },
   setUser: (user) => {
@@ -68,8 +74,8 @@ const _useAuthStore = create<AuthState>((set, get) => ({
 export const useAuthStore = createSelectors(_useAuthStore);
 
 export const signOut = () => _useAuthStore.getState().signOut();
-export function signIn(token: TokenType, user: AuthUser) {
-  return _useAuthStore.getState().signIn(token, user);
+export function signIn(token: TokenType, user: AuthUser, rememberMe = true) {
+  return _useAuthStore.getState().signIn(token, user, rememberMe);
 }
 export const hydrateAuth = () => _useAuthStore.getState().hydrate();
 export const getAuthState = () => _useAuthStore.getState();

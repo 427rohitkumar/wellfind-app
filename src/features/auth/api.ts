@@ -8,10 +8,11 @@ export type LoginResponse = {
   user: AuthUser;
 };
 
-export async function loginRequest(email: string, password: string) {
+export async function loginRequest(email: string, password: string, rememberMe = true) {
   const { data } = await client.post<LoginResponse>('/api/auth/login', {
     email: email.trim(),
     password,
+    rememberMe,
   });
   return data;
 }

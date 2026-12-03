@@ -28,10 +28,17 @@ const schema = z.object({
   name: z.string().optional(),
   email: z
     .string({
-      message: 'Email is required',
+      message: 'Email or phone number is required',
     })
     .min(1, 'Email is required')
-    .email('Invalid email format'),
+    .refine((val) => {
+      const trimmed = val.trim();
+      if (trimmed.includes('@')) {
+        return z.string().email().safeParse(trimmed).success;
+      }
+      const digits = trimmed.replace(/\D/g, '');
+      return /^\+?[\d\s()-]{7,20}$/.test(trimmed) && digits.length >= 7 && digits.length <= 15;
+    }, 'Invalid email format or phone number'),
   password: z
     .string({
       message: 'Password is required',
@@ -40,7 +47,7 @@ const schema = z.object({
     .min(6, 'Password must be at least 6 characters'),
 });
 
-export type FormType = z.infer<typeof schema>;
+export type FormType = z.infer<typeof schema> & { rememberMe?: boolean };
 
 export type LoginFormProps = {
   onSubmit?: (data: FormType) => void | Promise<void>;
@@ -52,7 +59,7 @@ export function LoginForm({
   onForgotPassword = () => {},
 }: LoginFormProps) {
   const [isPasswordVisible, setIsPasswordVisible] = React.useState(false);
-  const [rememberMe, setRememberMe] = React.useState(false);
+  const [rememberMe, setRememberMe] = React.useState(true);
   const [keyboardOpen, setKeyboardOpen] = React.useState(false);
   const scrollRef = React.useRef<ScrollView>(null);
 
@@ -87,7 +94,7 @@ export function LoginForm({
       onChange: schema as any,
     },
     onSubmit: async ({ value }) => {
-      await onSubmit(value);
+      await onSubmit({ ...value, rememberMe });
     },
   });
 

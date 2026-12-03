@@ -12,8 +12,11 @@ export type ModuleKey
     | 'allocation'
     | 'mail'
     | 'payments'
+    | 'business_finance'
     | 'analytics'
-    | 'users';
+    | 'users'
+    | 'courses'
+    | 'question_papers';
 
 /** `can('students')` = may view, `can('students','write')` = may change. Super admins can do everything. */
 export function usePermissions() {
