@@ -16,7 +16,8 @@ export type ModuleKey
     | 'analytics'
     | 'users'
     | 'courses'
-    | 'question_papers';
+    | 'question_papers'
+    | 'study_materials';
 
 /** `can('students')` = may view, `can('students','write')` = may change. Super admins can do everything. */
 export function usePermissions() {
