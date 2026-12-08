@@ -1,3 +1,4 @@
+import type { OnlineTestInfo } from '@/features/teacher/entry-tests/online-test-card';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { client, unwrap } from '@/lib/api/client';
@@ -37,6 +38,9 @@ export type EnquiryTest = {
     enquiryStatus?: string;
   } | null;
   tester: { id: number; email?: string; role?: string } | null;
+  questionPaperId?: number | null;
+  questionPaper?: { code: string; title: string } | null;
+  onlineTest?: OnlineTestInfo;
   scheduledAt: string | null;
   venue: string | null;
   schedulingNote: string | null;
@@ -88,6 +92,19 @@ export function useTesters() {
       const res = await client.get('/api/admin/enquiry-tests/testers');
       const data = unwrap<any>(res.data);
       return (Array.isArray(data) ? data : (data?.docs ?? [])) as Tester[];
+    },
+  });
+}
+
+export type PublishedPaper = { id: number; code: string; title: string; studentClass: string; mode: 'both' | 'physical' | 'digital' };
+
+export function usePublishedPapers() {
+  return useQuery({
+    queryKey: ['admin', 'tests', 'papers'],
+    queryFn: async () => {
+      const res = await client.get('/api/admin/question-papers', { params: { status: 'published', testCategory: 'growth_checkup' } });
+      const data = unwrap<any>(res.data);
+      return (Array.isArray(data) ? data : (data?.docs ?? [])) as PublishedPaper[];
     },
   });
 }

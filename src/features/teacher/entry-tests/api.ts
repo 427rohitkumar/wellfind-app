@@ -1,3 +1,4 @@
+import type { OnlineTestInfo } from './online-test-card';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { client, unwrap } from '@/lib/api/client';
@@ -24,6 +25,9 @@ export type EntryTestReport = {
 export type EntryTest = {
   id: number;
   status: 'scheduled' | 'conducted' | 'report_ready';
+  mode?: 'physical' | 'digital';
+  questionPaper?: { code: string; title: string } | null;
+  onlineTest?: OnlineTestInfo;
   scheduledAt: string | null;
   venue: string | null;
   schedulingNote: string | null;

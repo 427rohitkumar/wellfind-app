@@ -6,9 +6,10 @@ import { showMessage } from 'react-native-flash-message';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge, Button, Card, Chips, COLORS, Field, formatDateTime, InfoRow, prettify, QueryState, Screen, SectionTitle } from '@/components/wf';
+import { OnlineTestCard } from '@/features/teacher/entry-tests/online-test-card';
 import { getErrorMessage } from '@/lib/api/client';
 import { usePermissions } from '@/lib/hooks/use-permissions';
-import { useTest, useTesters, useUpdateTest } from '../tests-api';
+import { usePublishedPapers, useTest, useTesters, useUpdateTest } from '../tests-api';
 import { PAY_TONE, TEST_TONE } from './tests-screen';
 
 const LEVEL_TONE: Record<string, 'ok' | 'info' | 'warn' | 'danger'> = { excellent: 'ok', good: 'info', average: 'warn', needs_support: 'danger' };
@@ -35,6 +36,7 @@ export function TestDetailScreen() {
   const writable = can('tests', 'write');
   const q = useTest(testId);
   const testers = useTesters();
+  const papers = usePublishedPapers();
   const update = useUpdateTest();
   const t = q.data;
 
@@ -122,22 +124,35 @@ export function TestDetailScreen() {
 
             <SectionTitle>Schedule</SectionTitle>
             <Card>
-              {t.mode === 'physical' && (
-                <>
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.muted, marginBottom: 6 }}>Teacher</Text>
-                  {writable && !done
-                    ? (
-                        <Chips
-                          options={[{ label: 'Unassigned', value: '' }, ...(testers.data ?? []).map(x => ({ label: x.name, value: String(x.id) }))]}
-                          value={t.tester ? String(t.tester.id) : ''}
-                          onChange={v => run({ tester: v ? Number(v) : null }, 'Teacher updated.')}
-                        />
-                      )
-                    : (
-                        <InfoRow label="Teacher" value={t.tester?.email} />
-                      )}
-                </>
-              )}
+              <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.muted, marginBottom: 6 }}>Teacher</Text>
+              {writable && !done
+                ? (
+                    <Chips
+                      options={[{ label: 'Unassigned', value: '' }, ...(testers.data ?? []).map(x => ({ label: x.name, value: String(x.id) }))]}
+                      value={t.tester ? String(t.tester.id) : ''}
+                      onChange={v => run({ tester: v ? Number(v) : null }, 'Teacher updated.')}
+                    />
+                  )
+                : (
+                    <InfoRow label="Teacher" value={t.tester?.email} />
+                  )}
+              <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.muted, marginBottom: 6 }}>Question paper</Text>
+              {writable && !done
+                ? (
+                    <Chips
+                      options={[
+                        { label: 'None', value: '' },
+                        ...(papers.data ?? [])
+                          .filter(p => (p.mode === 'both' || p.mode === t.mode) && (p.studentClass === 'All Classes' || p.studentClass === t.student?.studentClass))
+                          .map(p => ({ label: `${p.code} · ${p.title}`, value: String(p.id) })),
+                      ]}
+                      value={t.questionPaperId ? String(t.questionPaperId) : ''}
+                      onChange={v => run({ questionPaper: v ? Number(v) : null }, 'Question paper updated.')}
+                    />
+                  )
+                : (
+                    <InfoRow label="Question paper" value={t.questionPaper ? `${t.questionPaper.code} · ${t.questionPaper.title}` : null} />
+                  )}
               {writable && !done
                 ? (
                     <>
@@ -159,6 +174,10 @@ export function TestDetailScreen() {
                     </>
                   )}
             </Card>
+
+            {t.mode === 'digital' && (t.status === 'scheduled' || t.status === 'conducted') && (
+              <OnlineTestCard info={t.onlineTest} paper={t.questionPaper} linkPath={`/api/admin/enquiry-tests/${t.id}/online-link`} canSend={writable} onSent={() => void q.refetch()} />
+            )}
 
             {writable && t.mode === 'digital' && t.status === 'scheduled' && <Button label="Mark test as conducted" loading={update.isPending} onPress={() => run({ status: 'conducted' }, 'Marked as conducted.')} style={{ marginTop: 12 }} />}
 

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Card, COLORS, Field, InfoRow, prettify, QueryState, Screen, SectionTitle } from '@/components/wf';
 import { getErrorMessage } from '@/lib/api/client';
 import { useMyTest, useSaveTestResult } from './api';
+import { OnlineTestCard } from './online-test-card';
 import { initialValues, MAIN_SCORES, MAX_EXTRA_SCORES, toReport } from './result-form';
 
 type Setter = React.Dispatch<React.SetStateAction<ResultValues>>;
@@ -124,6 +125,9 @@ export function EntryTestScreen() {
   return (
     <Screen title={test?.student?.name ?? 'Entry test'} subtitle={test?.student?.studentClass} onBack={() => router.back()} refreshing={q.isRefetching} onRefresh={() => q.refetch()} bottomInset={insets.bottom + 30}>
       <QueryState isLoading={q.isLoading} error={q.isError ? getErrorMessage(q.error) : null} onRetry={() => q.refetch()} isEmpty={!test}>
+        {test?.mode === 'digital' && (
+          <OnlineTestCard info={test.onlineTest} paper={test.questionPaper} linkPath={`/api/teachers/me/tests/${test.id}/online-link`} canSend={test.canEnterResult} onSent={() => void q.refetch()} />
+        )}
         {test && (test.canEnterResult ? <ResultForm key={test.id} test={test} /> : <ResultView test={test} />)}
       </QueryState>
     </Screen>

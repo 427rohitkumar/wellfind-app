@@ -20,6 +20,8 @@ const TEACHER_ROUTES: RegExp[] = [
   /^\/students$/,
   /^\/profile$/,
   /^\/teacher-student\/\d+$/,
+  /^\/entry-tests$/,
+  /^\/entry-test\/\d+$/,
 ];
 
 const ADMIN_ROUTES: { pattern: RegExp; module: string | null }[] = [
