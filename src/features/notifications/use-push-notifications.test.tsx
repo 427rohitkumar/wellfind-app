@@ -9,7 +9,7 @@ import { usePushNotifications } from './use-push-notifications';
 
 const mockPush = jest.fn();
 let mockLastResponse: any = null;
-let mockReceivedCb: (() => void) | null = null;
+let mockReceivedCb: ((ev?: any) => void) | null = null;
 let mockTokenCb: ((t: { data: string }) => void) | null = null;
 
 jest.mock('expo-router', () => ({
@@ -18,6 +18,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('expo-device', () => ({ isDevice: true, modelName: 'Pixel' }));
 jest.mock('expo-notifications', () => ({
+  DEFAULT_ACTION_IDENTIFIER: 'default',
   AndroidImportance: { HIGH: 4 },
   setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(async () => null),
@@ -89,7 +90,12 @@ describe('usePushNotifications', () => {
   it('refreshes the unread badge when a notification arrives in the foreground', async () => {
     const spy = jest.spyOn(qc, 'invalidateQueries');
     renderHook(() => usePushNotifications(), { wrapper: wrapper(qc) });
-    mockReceivedCb!();
+    mockReceivedCb!({
+      request: {
+        identifier: 'fg-1',
+        content: { title: 'Update', body: 'Hello', data: {} },
+      },
+    } as any);
     expect(spy).toHaveBeenCalledWith({ queryKey: ['notifications'] });
   });
 

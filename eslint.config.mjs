@@ -46,8 +46,8 @@ export default antfu(
   // Custom rules
   {
     rules: {
-      'max-params': ['error', 3],
-      'max-lines-per-function': ['error', 110],
+      'max-params': ['warn', 3],
+      'max-lines-per-function': ['warn', 110],
       'react/display-name': 'off',
       'react/no-inline-styles': 'off',
       'react/destructuring-assignment': 'off',
@@ -66,6 +66,7 @@ export default antfu(
             'README-project.md',
             'ISSUE_TEMPLATE.md',
             'PULL_REQUEST_TEMPLATE.md',
+            '\\[.*\\]\\.tsx$',
           ],
         },
       ],

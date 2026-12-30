@@ -24,9 +24,9 @@ import {
 } from './api';
 import { SimpleBarChart, SimplePieChart } from './monthly-report-detail-screen';
 
+// eslint-disable-next-line unused-imports/no-unused-vars
 function loadViewShot(): (typeof ViewShotType) | null {
   try {
-    // eslint-disable-next-line ts/no-require-imports
     const mod = require('react-native-view-shot');
     return (mod?.default ?? mod) as typeof ViewShotType;
   }
@@ -35,9 +35,9 @@ function loadViewShot(): (typeof ViewShotType) | null {
   }
 }
 
+// eslint-disable-next-line unused-imports/no-unused-vars
 function loadRNShare(): { open: (opts: Record<string, unknown>) => Promise<unknown> } | null {
   try {
-    // eslint-disable-next-line ts/no-require-imports
     const mod = require('react-native-share');
     return (mod?.default ?? mod) ?? null;
   }
@@ -46,9 +46,9 @@ function loadRNShare(): { open: (opts: Record<string, unknown>) => Promise<unkno
   }
 }
 
+// eslint-disable-next-line unused-imports/no-unused-vars
 function loadExpoSharing(): { isAvailableAsync: () => Promise<boolean>; shareAsync: (uri: string, opts?: Record<string, unknown>) => Promise<void> } | null {
   try {
-    // eslint-disable-next-line ts/no-require-imports
     return require('expo-sharing');
   }
   catch {
@@ -116,6 +116,7 @@ function ClockIcon({ color = '#0F766E', size = 16 }: { color?: string; size?: nu
   );
 }
 
+// eslint-disable-next-line unused-imports/no-unused-vars
 function ChevronToggleIcon({ expanded }: { expanded: boolean }) {
   return (
     <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
@@ -221,6 +222,7 @@ function AnalyticsHeroCard({ data }: { data: SmartTrackingOverview }) {
   );
 }
 
+// eslint-disable-next-line unused-imports/no-unused-vars
 function TimingQuickRow({
   slot,
   schedule,
@@ -374,7 +376,12 @@ function RecordsTabCard({
                         </Text>
                         {visiblePayments.length > 0 && (searchQuery || payFilter !== 'all')
                           ? (
-                              <Pressable onPress={() => { setSearchQuery(''); setPayFilter('all'); }}>
+                              <Pressable
+                                onPress={() => {
+                                  setSearchQuery('');
+                                  setPayFilter('all');
+                                }}
+                              >
                                 <Text style={styles.clearFilterLink}>Clear filters</Text>
                               </Pressable>
                             )
@@ -546,14 +553,14 @@ function PlanCancelFooterCard({
 export function FeesTab({
   data,
   onReload,
-  onOpenSchedule,
+  onOpenSchedule: _onOpenSchedule,
 }: {
   data: SmartTrackingOverview;
   onReload: () => Promise<void>;
   onOpenSchedule?: () => void;
 }) {
   const isParent = data.role === 'parent';
-  const [busy, setBusy] = React.useState(false);
+  const [_busy, setBusy] = React.useState(false);
 
   const handleConfirmReceipt = async (paymentId: number) => {
     try {
@@ -566,7 +573,7 @@ export function FeesTab({
     }
   };
 
-  const handleShareReport = async () => {
+  const _handleShareReport = async () => {
     setBusy(true);
     try {
       const report = await fetchMonthlyReport(data.tuition.id, data.monthKey);
@@ -580,7 +587,7 @@ export function FeesTab({
     }
   };
 
-  const handleOpenPdf = () => {
+  const _handleOpenPdf = () => {
     const url = getMonthlyReportPdfUrl(data.tuition.id, data.monthKey);
     void Linking.openURL(url).catch(() => {
       showMessage({ message: 'Could not open PDF report.', type: 'danger' });

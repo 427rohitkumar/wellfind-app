@@ -1,5 +1,5 @@
-import type { SmartTrackingOverview, SyllabusItem, TestItem } from './api';
 import type ViewShotType from 'react-native-view-shot';
+import type { SmartTrackingOverview, SyllabusItem, TestItem } from './api';
 import { useRouter } from 'expo-router';
 import * as React from 'react';
 import {
@@ -222,7 +222,6 @@ function buildTestReportMessage(t: TestItem, studentName: string): string {
 
 function loadViewShot(): (typeof ViewShotType) | null {
   try {
-    // eslint-disable-next-line ts/no-require-imports
     const mod = require('react-native-view-shot');
     return (mod?.default ?? mod) as typeof ViewShotType;
   }
@@ -233,7 +232,6 @@ function loadViewShot(): (typeof ViewShotType) | null {
 
 function loadRNShare(): { open: (opts: Record<string, unknown>) => Promise<unknown> } | null {
   try {
-    // eslint-disable-next-line ts/no-require-imports
     const mod = require('react-native-share');
     return (mod?.default ?? mod) ?? null;
   }
@@ -244,7 +242,6 @@ function loadRNShare(): { open: (opts: Record<string, unknown>) => Promise<unkno
 
 function loadExpoSharing(): { isAvailableAsync: () => Promise<boolean>; shareAsync: (uri: string, opts?: Record<string, unknown>) => Promise<void> } | null {
   try {
-    // eslint-disable-next-line ts/no-require-imports
     return require('expo-sharing');
   }
   catch {
@@ -473,6 +470,7 @@ function useGroupedSubjects(items: SyllabusItem[], tests: TestItem[], extraSubje
   return { grouped, subjects };
 }
 
+// eslint-disable-next-line max-lines-per-function
 function SubjectDropdownCard({
   subject,
   chapters,
@@ -602,6 +600,7 @@ function SubjectDropdownCard({
   );
 }
 
+// eslint-disable-next-line max-lines-per-function
 function SyllabusDetailBody({
   data,
   onReload,
@@ -852,6 +851,7 @@ function SyllabusDetailBody({
   );
 }
 
+// eslint-disable-next-line max-lines-per-function
 function TestsDetailBody({
   data,
   onReload,

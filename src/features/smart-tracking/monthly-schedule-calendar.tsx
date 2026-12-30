@@ -32,12 +32,13 @@ function buildMonthGrid(year: number, month: number): (string | null)[] {
   return cells;
 }
 
-function getDayStatus(
-  dateKey: string,
-  todayKey: string,
-  sessions: DailySessionItem[],
-  scheduleRequests: ScheduleRequestItem[],
-): { kind: DayStatusKind; session?: DailySessionItem; request?: ScheduleRequestItem } {
+function getDayStatus(params: {
+  dateKey: string;
+  todayKey: string;
+  sessions: DailySessionItem[];
+  scheduleRequests: ScheduleRequestItem[];
+}): { kind: DayStatusKind; session?: DailySessionItem; request?: ScheduleRequestItem } {
+  const { dateKey, todayKey, sessions, scheduleRequests } = params;
   const activeReqs = scheduleRequests.filter(r => r.status !== 'rejected');
   const completed = sessions.find(s => s.sessionDate === dateKey && s.status === 'completed');
   if (completed)
@@ -103,7 +104,7 @@ function CalendarMonthGrid({
         {cells.map((dateKey, idx) => {
           if (!dateKey)
             return <View key={`empty-${year}-${month}-${idx % 7}-${Math.floor(idx / 7)}`} style={styles.cellEmpty} />;
-          const info = getDayStatus(dateKey, todayKey, sessions, scheduleRequests);
+          const info = getDayStatus({ dateKey, todayKey, sessions, scheduleRequests });
           const c = cellColors(info.kind);
           const dow = new Date(`${dateKey}T00:00:00Z`).getUTCDay();
           const isRegularDay = dow >= 1 && dow <= 5;
@@ -168,7 +169,7 @@ export function MonthlyScheduleCalendarModal({
     for (const c of cells) {
       if (!c || !c.startsWith(monthPrefix))
         continue;
-      const st = getDayStatus(c, todayKey, sessions, scheduleRequests).kind;
+      const st = getDayStatus({ dateKey: c, todayKey, sessions, scheduleRequests }).kind;
       if (st === 'done')
         done++;
       else if (st === 'leave')

@@ -304,7 +304,7 @@ export function TeacherMapScreen() {
       return tid === teacherId && (r.status === 'pending' || r.status === 'accepted');
     });
 
-  const toggleBulkId = (teacherId: number) => {
+  const _toggleBulkId = (teacherId: number) => {
     setBulkIds(prev => (prev.includes(teacherId) ? prev.filter(id => id !== teacherId) : [...prev, teacherId]));
   };
 

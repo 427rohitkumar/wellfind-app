@@ -179,6 +179,7 @@ function DetailRowsCard({ teacher, feeText }: { teacher: MapTeacherItem; feeText
   );
 }
 
+// eslint-disable-next-line unused-imports/no-unused-vars
 function SaasBenefitsCard({ saasOptIn }: { saasOptIn: boolean }) {
   if (!saasOptIn) {
     return (

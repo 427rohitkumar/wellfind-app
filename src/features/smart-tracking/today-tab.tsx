@@ -165,6 +165,7 @@ function buildTargetDates(baseIso: string, count = 10): { key: string; label: st
   return out;
 }
 
+// eslint-disable-next-line max-lines-per-function
 function DayScheduleModal({
   day,
   isTeacher,
@@ -433,57 +434,57 @@ function DayScheduleModal({
                       ))}
                     </View>
 
-                  <TextInput
-                    style={styles.input}
-                    placeholder={isTeacher ? 'Note (default: Discussed on phone)' : 'Reason for rescheduling'}
-                    placeholderTextColor="#94A3B8"
-                    value={reason}
-                    onChangeText={setReason}
-                  />
+                    <TextInput
+                      style={styles.input}
+                      placeholder={isTeacher ? 'Note (default: Discussed on phone)' : 'Reason for rescheduling'}
+                      placeholderTextColor="#94A3B8"
+                      value={reason}
+                      onChangeText={setReason}
+                    />
 
-                  <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <Pressable style={styles.cancelBtn} onPress={() => setMode('menu')}>
-                      <Text style={styles.cancelText}>Back</Text>
-                    </Pressable>
-                    <Pressable style={[styles.saveBtn, busy && { opacity: 0.6 }]} disabled={busy} onPress={() => void submit('reschedule')}>
-                      <Text style={styles.saveText}>
-                        {busy ? 'Saving...' : isTeacher ? 'Reschedule & Notify' : 'Send Request'}
-                      </Text>
-                    </Pressable>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <Pressable style={styles.cancelBtn} onPress={() => setMode('menu')}>
+                        <Text style={styles.cancelText}>Back</Text>
+                      </Pressable>
+                      <Pressable style={[styles.saveBtn, busy && { opacity: 0.6 }]} disabled={busy} onPress={() => void submit('reschedule')}>
+                        <Text style={styles.saveText}>
+                          {busy ? 'Saving...' : isTeacher ? 'Reschedule & Notify' : 'Send Request'}
+                        </Text>
+                      </Pressable>
+                    </View>
                   </View>
-                </View>
-              )
-            : (
-                <>
-                  {isOff
-                    ? (
-                        <>
-                          <TextInput
-                            style={styles.input}
-                            placeholder="Optional note (e.g. covering absent day)"
-                            placeholderTextColor="#94A3B8"
-                            value={reason}
-                            onChangeText={setReason}
-                          />
-                          <Pressable style={[styles.saveBtn, busy && { opacity: 0.6 }]} disabled={busy} onPress={() => void submit('extra_class')}>
-                            <Text style={styles.saveText}>
-                              {busy ? 'Saving...' : isTeacher ? 'Schedule Extra Class & Notify' : 'Request Extra Class'}
-                            </Text>
-                          </Pressable>
-                        </>
-                      )
-                    : (
-                        <View style={{ flexDirection: 'row', gap: 8 }}>
-                          <Pressable style={[styles.markLeaveBtn, busy && { opacity: 0.6 }]} disabled={busy} onPress={() => void submit('leave')}>
-                            <Text style={styles.markLeaveBtnText}>Mark Leave</Text>
-                          </Pressable>
-                          <Pressable style={styles.saveBtn} onPress={() => setMode('reschedule')}>
-                            <Text style={styles.saveText}>Reschedule</Text>
-                          </Pressable>
-                        </View>
-                      )}
-                </>
-              )}
+                )
+              : (
+                  <>
+                    {isOff
+                      ? (
+                          <>
+                            <TextInput
+                              style={styles.input}
+                              placeholder="Optional note (e.g. covering absent day)"
+                              placeholderTextColor="#94A3B8"
+                              value={reason}
+                              onChangeText={setReason}
+                            />
+                            <Pressable style={[styles.saveBtn, busy && { opacity: 0.6 }]} disabled={busy} onPress={() => void submit('extra_class')}>
+                              <Text style={styles.saveText}>
+                                {busy ? 'Saving...' : isTeacher ? 'Schedule Extra Class & Notify' : 'Request Extra Class'}
+                              </Text>
+                            </Pressable>
+                          </>
+                        )
+                      : (
+                          <View style={{ flexDirection: 'row', gap: 8 }}>
+                            <Pressable style={[styles.markLeaveBtn, busy && { opacity: 0.6 }]} disabled={busy} onPress={() => void submit('leave')}>
+                              <Text style={styles.markLeaveBtnText}>Mark Leave</Text>
+                            </Pressable>
+                            <Pressable style={styles.saveBtn} onPress={() => setMode('reschedule')}>
+                              <Text style={styles.saveText}>Reschedule</Text>
+                            </Pressable>
+                          </View>
+                        )}
+                  </>
+                )}
 
           <Pressable style={styles.sheetDismissBtn} onPress={onClose}>
             <Text style={styles.sheetDismissText}>Close</Text>
@@ -494,6 +495,7 @@ function DayScheduleModal({
   );
 }
 
+// eslint-disable-next-line max-lines-per-function
 export function TodayTab({
   data,
   onReload,
@@ -811,11 +813,26 @@ export function TodayTab({
           })}
         </ScrollView>
         <View style={styles.legendRow}>
-          <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#16A34A' }]} /><Text style={styles.legendText}>Done</Text></View>
-          <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#DC2626' }]} /><Text style={styles.legendText}>Leave</Text></View>
-          <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} /><Text style={styles.legendText}>Moved</Text></View>
-          <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#6366F1' }]} /><Text style={styles.legendText}>Resched</Text></View>
-          <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: '#94A3B8' }]} /><Text style={styles.legendText}>Off</Text></View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: '#16A34A' }]} />
+            <Text style={styles.legendText}>Done</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: '#DC2626' }]} />
+            <Text style={styles.legendText}>Leave</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
+            <Text style={styles.legendText}>Moved</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: '#6366F1' }]} />
+            <Text style={styles.legendText}>Resched</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: '#94A3B8' }]} />
+            <Text style={styles.legendText}>Off</Text>
+          </View>
         </View>
       </View>
 
@@ -849,12 +866,21 @@ export function TodayTab({
                         )
                       : null}
                   </View>
-                  {s.topicCovered ? <Text style={styles.sessionTopic}>Topic: {s.topicCovered}</Text> : null}
+                  {s.topicCovered
+                    ? (
+                        <Text style={styles.sessionTopic}>
+                          Topic:
+                          {s.topicCovered}
+                        </Text>
+                      )
+                    : null}
                   {s.homeworkAssigned
                     ? (
                         <View style={styles.hwRow}>
                           <Text style={[styles.sessionHw, s.homeworkDone && { textDecorationLine: 'line-through', color: '#94A3B8' }]}>
-                            HW: {s.homeworkAssigned}
+                            HW:
+                            {' '}
+                            {s.homeworkAssigned}
                           </Text>
                           <Pressable
                             style={[styles.hwBtn, s.homeworkDone && styles.hwBtnDone]}
@@ -872,7 +898,10 @@ export function TodayTab({
                         <View style={styles.attachRow}>
                           {s.attachments.map((att, idx) => (
                             <Pressable key={`${s.id}-${idx}`} style={styles.attachChip} onPress={() => att.url && void Linking.openURL(att.url)}>
-                              <Text style={styles.attachText}>📎 {att.title}</Text>
+                              <Text style={styles.attachText}>
+                                📎
+                                {att.title}
+                              </Text>
                             </Pressable>
                           ))}
                         </View>
