@@ -3,12 +3,16 @@ import { getItem, removeItem, setItem } from '@/lib/storage';
 const TOKEN = 'token';
 const USER = 'auth-user';
 
-export type UserRole = 'super_admin' | 'admin' | 'teacher';
+export type UserRole = 'super_admin' | 'admin' | 'teacher' | 'student';
 
 export type AuthUser = {
   id: number;
   email: string;
+  phone?: string | null;
   role: UserRole | string;
+  roles?: string[];
+  lookingFor?: 'child' | 'self';
+  hasMpin?: boolean;
   status?: string;
   name?: string;
   avatar?: string | null;
@@ -41,4 +45,8 @@ export const STAFF_ROLES = [
 
 export function isAdminRole(role?: string | null) {
   return !!role && STAFF_ROLES.includes(role);
+}
+
+export function isParentStudentRole(role?: string | null) {
+  return role === 'student';
 }

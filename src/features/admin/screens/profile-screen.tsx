@@ -28,6 +28,7 @@ import {
   SectionTitle,
 } from '@/components/wf';
 import { useAuthStore } from '@/features/auth/use-auth-store';
+import { TeacherTeachingProfileSection } from '@/features/teacher/profile/teacher-teaching-profile';
 import { getErrorMessage } from '@/lib/api/client';
 import { useSignOut } from '../admin-menu';
 import { useDeleteAvatar, useMyProfile, useUpdateProfile, useUploadAvatar } from '../misc-api';
@@ -67,7 +68,9 @@ export function ProfileScreen() {
   const [name, setName] = React.useState<string | null>(null);
   const [phone, setPhone] = React.useState<string | null>(null);
   const [gender, setGender] = React.useState<string | null>(null);
+  const [teacherEmail, setTeacherEmail] = React.useState('');
   const p = q.data;
+  const isPhoneAccount = !p?.email || p.email.includes('@phone.');
 
   React.useEffect(() => {
     void q.refetch();
@@ -256,36 +259,62 @@ export function ProfileScreen() {
               : null}
           </View>
 
-          <Text style={styles.profileName}>{nameV || p?.email}</Text>
+          <Text style={styles.profileName}>{nameV || (isPhoneAccount ? phoneV : p?.email)}</Text>
           <Text style={styles.profileRole}>{prettify(p?.role)}</Text>
         </View>
 
         {/* Basic Details Section */}
         <SectionTitle>Basic details</SectionTitle>
         <Card>
-          {/* Improved Email Field - Prevents text breaking/wrapping */}
-          <View style={styles.fieldContainer}>
-            <Text style={styles.fieldLabel}>Email address</Text>
-            <View style={styles.readonlyInput}>
-              <View style={styles.readonlyLeft}>
-                <Lock color="#94A3B8" size={15} style={{ marginRight: 6 }} />
-                <Text style={styles.readonlyEmail} numberOfLines={1} ellipsizeMode="middle">
-                  {p?.email}
-                </Text>
-              </View>
-              <View style={styles.readonlyBadge}>
-                <Text style={styles.readonlyBadgeText}>Cannot be changed</Text>
-              </View>
-            </View>
-          </View>
+          {isPhoneAccount
+            ? (
+                <>
+                  <View style={styles.fieldContainer}>
+                    <Text style={styles.fieldLabel}>Phone number (OTP Verified)</Text>
+                    <View style={styles.readonlyInput}>
+                      <View style={styles.readonlyLeft}>
+                        <Lock color="#0D9488" size={15} style={{ marginRight: 6 }} />
+                        <Text style={styles.readonlyEmail} numberOfLines={1}>
+                          {phoneV || '—'}
+                        </Text>
+                      </View>
+                      <View style={[styles.readonlyBadge, { backgroundColor: '#CCFBF1' }]}>
+                        <Text style={[styles.readonlyBadgeText, { color: '#0F766E' }]}>Verified</Text>
+                      </View>
+                    </View>
+                  </View>
+                  <View style={styles.infoRow}>
+                    <Text style={styles.infoLabel}>Email (Optional)</Text>
+                    <Text style={styles.infoValue}>{teacherEmail || 'Not added'}</Text>
+                  </View>
+                </>
+              )
+            : (
+                <>
+                  <View style={styles.fieldContainer}>
+                    <Text style={styles.fieldLabel}>Email address</Text>
+                    <View style={styles.readonlyInput}>
+                      <View style={styles.readonlyLeft}>
+                        <Lock color="#94A3B8" size={15} style={{ marginRight: 6 }} />
+                        <Text style={styles.readonlyEmail} numberOfLines={1} ellipsizeMode="middle">
+                          {p?.email}
+                        </Text>
+                      </View>
+                      <View style={styles.readonlyBadge}>
+                        <Text style={styles.readonlyBadgeText}>Cannot be changed</Text>
+                      </View>
+                    </View>
+                  </View>
+                  <Field
+                    label="Phone"
+                    value={phoneV}
+                    onChangeText={setPhone}
+                    keyboardType="phone-pad"
+                  />
+                </>
+              )}
 
           <Field label="Full name" value={nameV} onChangeText={setName} />
-          <Field
-            label="Phone"
-            value={phoneV}
-            onChangeText={setPhone}
-            keyboardType="phone-pad"
-          />
 
           <Text style={styles.genderLabel}>Gender</Text>
           <Chips options={GENDERS} value={genderV} onChange={setGender} />
@@ -298,43 +327,11 @@ export function ProfileScreen() {
           />
         </Card>
 
-        {p?.teacher
+        {p?.role === 'teacher' || p?.teacher
           ? (
               <>
-                <SectionTitle>Teaching details</SectionTitle>
-                <Card>
-                  <View style={styles.infoRow}>
-                    <Text style={styles.infoLabel}>Primary subject</Text>
-                    <Text style={styles.infoValue}>{p.teacher.primarySubject || '—'}</Text>
-                  </View>
-                  <View style={styles.infoRow}>
-                    <Text style={styles.infoLabel}>Locality</Text>
-                    <Text style={styles.infoValue}>{p.teacher.locality || '—'}</Text>
-                  </View>
-                  {p.teacher.classLevels && (Array.isArray(p.teacher.classLevels) ? p.teacher.classLevels.length > 0 : Boolean(p.teacher.classLevels))
-                    ? (
-                        <View style={styles.infoRow}>
-                          <Text style={styles.infoLabel}>Classes</Text>
-                          <Text style={styles.infoValue}>
-                            {Array.isArray(p.teacher.classLevels)
-                              ? p.teacher.classLevels.join(', ')
-                              : String(p.teacher.classLevels)}
-                          </Text>
-                        </View>
-                      )
-                    : null}
-                  <View style={[styles.infoRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
-                    <Text style={styles.infoLabel}>Availability</Text>
-                    <Badge
-                      label={
-                        p.teacher.availabilityStatus
-                          ? (p.teacher.availabilityStatus === 'free' ? 'Available' : 'Currently busy')
-                          : (p.teacher.availability || 'Available')
-                      }
-                      tone={p.teacher.availabilityStatus === 'busy' ? 'warn' : 'ok'}
-                    />
-                  </View>
-                </Card>
+                <SectionTitle>Teaching &amp; Location</SectionTitle>
+                <TeacherTeachingProfileSection onEmailResolved={setTeacherEmail} />
               </>
             )
           : null}

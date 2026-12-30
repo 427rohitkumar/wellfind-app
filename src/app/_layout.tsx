@@ -13,12 +13,13 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import * as React from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StatusBar as RNStatusBar, StyleSheet } from 'react-native';
 import FlashMessage from 'react-native-flash-message';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useThemeConfig } from '@/components/ui/use-theme-config';
 import { hydrateAuth } from '@/features/auth/use-auth-store';
+import { LiveNotificationBanner } from '@/features/notifications/live-notification-banner';
 import { usePushNotifications } from '@/features/notifications/use-push-notifications';
 
 import { SplashScreenView } from '@/features/splash';
@@ -125,10 +126,11 @@ export default function RootLayout() {
 
   return (
     <Providers onLayout={onLayoutRootView}>
-      <PushNotifications />
       <Stack>
         <Stack.Screen name="(app)" options={{ headerShown: false }} />
         <Stack.Screen name="admin" options={{ headerShown: false }} />
+        <Stack.Screen name="parent" options={{ headerShown: false }} />
+        <Stack.Screen name="parent-teacher/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="teacher-student/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="entry-tests" options={{ headerShown: false }} />
         <Stack.Screen name="entry-test/[id]" options={{ headerShown: false }} />
@@ -138,6 +140,7 @@ export default function RootLayout() {
         <Stack.Screen name="splash" options={{ headerShown: false }} />
         <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
       </Stack>
+      <PushNotifications />
       {!isAppSplashComplete && (
         <SplashScreenView
           isOverlay
@@ -149,10 +152,10 @@ export default function RootLayout() {
   );
 }
 
-/** Registers the device and handles notification taps; needs the router and the query provider. */
+/** Registers the device, displays the live branded banner, and handles notification taps. */
 function PushNotifications() {
-  usePushNotifications();
-  return null;
+  const { activeBanner, dismissBanner } = usePushNotifications();
+  return <LiveNotificationBanner notification={activeBanner} onDismiss={dismissBanner} />;
 }
 
 function Providers({
@@ -174,7 +177,12 @@ function Providers({
         <ThemeProvider value={theme}>
           <APIProvider>
             {children}
-            <FlashMessage position="top" />
+            <FlashMessage
+              position="top"
+              floating
+              statusBarHeight={Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 36) : 44}
+              style={styles.flashToast}
+            />
           </APIProvider>
         </ThemeProvider>
       </KeyboardProvider>
@@ -185,5 +193,9 @@ function Providers({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  flashToast: {
+    borderRadius: 12,
+    marginHorizontal: 12,
   },
 });

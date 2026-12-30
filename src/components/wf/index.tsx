@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, Bell, UserRound } from '@/components/ui/icons';
 import { useAuthStore } from '@/features/auth/use-auth-store';
 import { useUnreadCount } from '@/features/notifications/api';
+import { getDefaultTeacherAvatar } from '@/features/teacher/teacher-avatar';
 
 export const COLORS = {
   bg: '#F8FAFC',
@@ -92,6 +93,8 @@ export function HeaderActions() {
   const router = useRouter();
   const user = useAuthStore.use.user();
   const avatarUrl = user?.avatar;
+  const isTeacher = user?.role === 'teacher';
+  const teacherGender = (user as { gender?: string | null } | null)?.gender;
   const unread = useUnreadCount(!!user).data ?? 0;
 
   const onProfile = () => {
@@ -134,11 +137,15 @@ export function HeaderActions() {
           ? (
               <Image source={{ uri: avatarUrl }} style={s.profileAvatarImg} />
             )
-          : (
-              <View style={s.profileAvatarFallback}>
-                <UserRound color="#FFFFFF" size={18} />
-              </View>
-            )}
+          : isTeacher
+            ? (
+                <Image source={getDefaultTeacherAvatar(teacherGender)} style={s.profileAvatarImg} />
+              )
+            : (
+                <View style={s.profileAvatarFallback}>
+                  <UserRound color="#FFFFFF" size={18} />
+                </View>
+              )}
       </Pressable>
     </View>
   );
@@ -154,6 +161,7 @@ type ScreenProps = {
   showActions?: boolean;
   children: React.ReactNode;
   scroll?: boolean;
+  scrollEnabled?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
   bottomInset?: number;
@@ -170,6 +178,7 @@ export function Screen({
   showActions = true,
   children,
   scroll = true,
+  scrollEnabled = true,
   refreshing,
   onRefresh,
   bottomInset = 24,
@@ -197,6 +206,7 @@ export function Screen({
       {scroll
         ? (
             <ScrollView
+              scrollEnabled={scrollEnabled}
               contentContainerStyle={[s.body, { paddingBottom: insets.bottom + bottomInset }]}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"

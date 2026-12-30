@@ -158,6 +158,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     'expo-router',
+    '@react-native-google-signin/google-signin',
     [
       'expo-notifications',
       {

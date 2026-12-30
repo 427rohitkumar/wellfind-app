@@ -32,6 +32,7 @@ const envSchema = z.object({
   // Only read by app.config.ts at build time, and only needed for EAS cloud builds.
   EXPO_OWNER: z.string().optional(),
   EAS_PROJECT_ID: z.string().optional(),
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: z.string().optional(),
 });
 
 const NAMES: Record<AppEnv, string> = {
@@ -104,6 +105,7 @@ const _env: z.infer<typeof envSchema> = {
   EXPO_PUBLIC_API_URL: API_URL,
   EXPO_OWNER: process.env.EXPO_OWNER,
   EAS_PROJECT_ID: process.env.EAS_PROJECT_ID,
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || undefined,
 };
 
 /**

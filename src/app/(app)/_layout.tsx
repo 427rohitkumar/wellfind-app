@@ -1,168 +1,236 @@
-import { Redirect, Tabs } from 'expo-router';
+import { Redirect, Tabs, usePathname } from 'expo-router';
 import * as React from 'react';
-import { AppState, Platform, Pressable, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import {
   Award,
-  ClipboardList,
   Dots,
   House,
   Users,
-  Wallet,
 } from '@/components/ui/icons';
 import { useAuthStore as useAuth } from '@/features/auth/use-auth-store';
+import { fetchTeacherOnboarding } from '@/features/teacher/onboarding/api';
+import { TeacherOnboardingScreen } from '@/features/teacher/onboarding/teacher-onboarding-screen';
 import { TeacherMoreSheet } from '@/features/teacher/teacher-menu';
-import { useMyApplication, useTeacherMe } from '@/features/teacher/teaching-api';
-import { isAdminRole } from '@/lib/auth/utils';
+import { isAdminRole, isParentStudentRole } from '@/lib/auth/utils';
+
+function MapPinTabIcon({ color, size = 18 }: { color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 21s-6-5.7-6-10.5a6 6 0 1112 0C18 15.3 12 21 12 21z"
+        stroke={color}
+        strokeWidth={2}
+      />
+      <Circle cx={12} cy={10.5} r={2} fill={color} />
+    </Svg>
+  );
+}
 
 const ACTIVE = '#0D9488';
 const INACTIVE = '#64748B';
 
-/** Poll application approval status every 5s (and on app foreground) until approved. */
-function useTeacherApprovalSync(enabled: boolean, refetchAll: () => void) {
-  React.useEffect(() => {
-    if (!enabled)
-      return undefined;
-    const timer = setInterval(refetchAll, 5000);
-    const sub = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active')
-        refetchAll();
-    });
-    return () => {
-      clearInterval(timer);
-      sub.remove();
-    };
-  }, [enabled, refetchAll]);
-}
-
-/**
- * Teacher portal tabs:
- * - Pending approval: only Dashboard + Application Status.
- * - Approved: Dashboard, Requirements, My Students, Fees & History, and "More" (Application Status, Entry Tests, Allocation History, Payment Details, Profile).
- */
 export default function TabLayout() {
   const status = useAuth.use.status();
   const user = useAuth.use.user();
+
+  if (status === 'signOut')
+    return <Redirect href="/login" />;
+  if (isAdminRole(user?.role))
+    return <Redirect href="/admin" />;
+  if (isParentStudentRole(user?.role))
+    return <Redirect href="/parent" />;
+
+  return <TeacherTabs />;
+}
+
+function AnimatedTabIcon({ focused, children }: { focused: boolean; children: React.ReactNode }) {
+  const scale = React.useRef(new Animated.Value(focused ? 1.06 : 1)).current;
+  React.useEffect(() => {
+    Animated.spring(scale, {
+      toValue: focused ? 1.06 : 1,
+      friction: 6,
+      tension: 120,
+      useNativeDriver: true,
+    }).start();
+  }, [focused, scale]);
+
+  return (
+    <Animated.View style={[styles.iconPill, focused && styles.iconPillActive, { transform: [{ scale }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+function MoreTabButton({ menuOpen, onPress }: { menuOpen: boolean; onPress: () => void }) {
+  const color = menuOpen ? ACTIVE : INACTIVE;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="More menu"
+      onPress={onPress}
+      style={styles.tabBarItem}
+    >
+      <AnimatedTabIcon focused={menuOpen}>
+        <Dots color={color} size={18} />
+      </AnimatedTabIcon>
+      <Text style={[styles.tabBarLabel, { color, fontWeight: menuOpen ? '700' : '600' }]}>More</Text>
+    </Pressable>
+  );
+}
+
+function TeacherTabs() {
+  const user = useAuth.use.user();
+  const pathname = usePathname();
+  const isInStudentsFlow = pathname.includes('/tracking/');
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 28 : 10);
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const [checking, setChecking] = React.useState(true);
+  const [isOnboarded, setIsOnboarded] = React.useState(false);
 
-  const me = useTeacherMe();
-  const app = useMyApplication();
-  const isApproved = me.data?.approvalStatus === 'approved' || me.data?.status === 'approved' || app.data?.approved === true || app.data?.status === 'approved';
+  const checkOnboarding = React.useCallback(async () => {
+    setChecking(true);
+    try {
+      const profile = await fetchTeacherOnboarding();
+      if (profile?.gender && user && (user as { gender?: string | null }).gender !== profile.gender) {
+        useAuth.setState({ user: { ...user, gender: profile.gender } as typeof user });
+      }
+      const complete = Boolean(
+        profile?.qualification
+        && profile?.primarySubject
+        && profile?.classLevels
+        && profile?.locality
+        && typeof profile?.latitude === 'number'
+        && typeof profile?.longitude === 'number',
+      );
+      setIsOnboarded(complete);
+    }
+    catch {
+      setIsOnboarded(false);
+    }
+    finally {
+      setChecking(false);
+    }
+  }, []);
 
-  const refetchAll = React.useCallback(() => {
-    void app.refetch();
-    void me.refetch();
-  }, [app, me]);
+  React.useEffect(() => {
+    void checkOnboarding();
+  }, [checkOnboarding, user?.id]);
 
-  useTeacherApprovalSync(!isApproved && status === 'signIn' && !isAdminRole(user?.role), refetchAll);
-
-  if (status === 'signOut') {
-    return <Redirect href="/login" />;
+  if (checking) {
+    return (
+      <View style={styles.loader}>
+        <ActivityIndicator size="large" color="#35D0BA" />
+      </View>
+    );
   }
-  if (isAdminRole(user?.role)) {
-    return <Redirect href="/admin" />;
+
+  if (!isOnboarded) {
+    return <TeacherOnboardingScreen onComplete={() => setIsOnboarded(true)} />;
   }
 
   return (
     <>
       <Tabs
+        backBehavior="history"
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor: ACTIVE,
           tabBarInactiveTintColor: INACTIVE,
-          tabBarStyle: [styles.tabBar, { height: 56 + bottomInset, paddingBottom: bottomInset }],
+          tabBarStyle: [styles.tabBar, { height: 58 + bottomInset, paddingBottom: bottomInset }],
           tabBarLabelStyle: styles.tabBarLabel,
           tabBarItemStyle: styles.tabBarItem,
         }}
       >
         <Tabs.Screen
           name="index"
-          options={{
-            title: 'Dashboard',
-            tabBarIcon: ({ color }) => <House color={color} size={22} />,
-          }}
+          options={{ title: 'Home', tabBarIcon: ({ color, focused }) => <AnimatedTabIcon focused={focused}><House color={color} size={18} /></AnimatedTabIcon> }}
         />
         <Tabs.Screen
-          name="application"
-          options={{
-            title: 'Application',
-            tabBarIcon: ({ color }) => <ClipboardList color={color} size={22} />,
-            href: isApproved ? null : undefined,
-          }}
+          name="requests"
+          options={{ title: 'Requests', tabBarIcon: ({ color, focused }) => <AnimatedTabIcon focused={focused}><Award color={color} size={18} /></AnimatedTabIcon> }}
         />
         <Tabs.Screen
-          name="requirements"
-          options={{
-            title: 'Requirements',
-            tabBarIcon: ({ color }) => <Award color={color} size={22} />,
-            href: isApproved ? undefined : null,
-          }}
+          name="map"
+          options={{ title: 'Map', tabBarIcon: ({ color, focused }) => <AnimatedTabIcon focused={focused}><MapPinTabIcon color={color} size={18} /></AnimatedTabIcon> }}
         />
         <Tabs.Screen
           name="students"
           options={{
-            title: 'My Students',
-            tabBarIcon: ({ color }) => <Users color={color} size={22} />,
-            href: isApproved ? undefined : null,
-          }}
-        />
-        <Tabs.Screen
-          name="fees"
-          options={{
-            title: 'Fees & History',
-            tabBarIcon: ({ color }) => <Wallet color={color} size={22} />,
-            href: isApproved ? undefined : null,
+            title: 'Students',
+            tabBarIcon: ({ color, focused }) => {
+              const active = focused || isInStudentsFlow;
+              return (
+                <AnimatedTabIcon focused={active}>
+                  <Users color={active ? ACTIVE : color} size={18} />
+                </AnimatedTabIcon>
+              );
+            },
+            tabBarLabel: ({ color, focused }) => {
+              const active = focused || isInStudentsFlow;
+              return (
+                <Text style={[styles.tabBarLabel, { color: active ? ACTIVE : color, fontWeight: active ? '700' : '600' }]}>
+                  Students
+                </Text>
+              );
+            },
           }}
         />
         <Tabs.Screen
           name="more"
           options={{
             title: 'More',
-            ...(isApproved
-              ? {
-                  tabBarButton: () => (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="More menu"
-                      onPress={() => setMenuOpen(true)}
-                      style={styles.moreBtn}
-                    >
-                      <Dots color={menuOpen ? ACTIVE : INACTIVE} size={24} />
-                      <Text style={[styles.tabBarLabel, { color: menuOpen ? ACTIVE : INACTIVE }]}>
-                        More
-                      </Text>
-                    </Pressable>
-                  ),
-                }
-              : { href: null }),
+            tabBarButton: () => <MoreTabButton menuOpen={menuOpen} onPress={() => setMenuOpen(true)} />,
           }}
         />
+        <Tabs.Screen name="application" options={{ href: null }} />
+        <Tabs.Screen name="requirements" options={{ href: null }} />
+        <Tabs.Screen name="fees" options={{ href: null }} />
         <Tabs.Screen name="history" options={{ href: null }} />
         <Tabs.Screen name="profile" options={{ href: null }} />
         <Tabs.Screen name="payment-details" options={{ href: null }} />
         <Tabs.Screen name="payouts" options={{ href: null }} />
+        <Tabs.Screen name="tracking/[demoRequestId]" options={{ href: null }} />
+        <Tabs.Screen name="tracking/syllabus/[demoRequestId]" options={{ href: null }} />
+        <Tabs.Screen name="tracking/tests/[demoRequestId]" options={{ href: null }} />
+        <Tabs.Screen name="tracking/report/[demoRequestId]" options={{ href: null }} />
       </Tabs>
-      <TeacherMoreSheet visible={menuOpen} onClose={() => setMenuOpen(false)} isApproved={isApproved} />
+      <TeacherMoreSheet visible={menuOpen} onClose={() => setMenuOpen(false)} isApproved />
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  loader: {
+    flex: 1,
+    backgroundColor: '#101D36',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tabBar: {
     backgroundColor: '#FFFFFF',
     borderTopColor: '#E2E8F0',
     borderTopWidth: 1,
-    paddingTop: 8,
-    elevation: 8,
+    paddingTop: 6,
+    elevation: 10,
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
   },
-  tabBarLabel: { fontFamily: 'Inter', fontSize: 11, fontWeight: '600', marginTop: 2 },
-  tabBarItem: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  moreBtn: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  tabBarLabel: { fontFamily: 'Inter', fontSize: 9.5, fontWeight: '600', marginTop: 2, lineHeight: 12 },
+  tabBarItem: { flex: 1, minHeight: 46, paddingTop: 2, paddingBottom: 2, alignItems: 'center', justifyContent: 'center' },
+  iconPill: {
+    width: 40,
+    height: 26,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconPillActive: {
+    backgroundColor: '#CCFBF1',
+  },
 });

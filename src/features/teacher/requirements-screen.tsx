@@ -7,6 +7,7 @@ import { Chips, QueryState, Screen, StatCard } from '@/components/wf';
 import { getErrorMessage } from '@/lib/api/client';
 import { AllocationCard } from './allocation-card';
 import { useMyAllocations } from './api';
+import { TeacherDemoRequestsCard } from './demo-requests-card';
 
 const FILTERS = [
   { label: 'All', value: 'all' },
@@ -57,6 +58,7 @@ export function RequirementsScreen() {
           />
         ))}
       </QueryState>
+      <TeacherDemoRequestsCard />
     </Screen>
   );
 }

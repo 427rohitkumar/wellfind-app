@@ -54,3 +54,93 @@ export async function resetPasswordRequest(resetAuthToken: string, password: str
   });
   return data;
 }
+
+export type SendPhoneOtpResponse = {
+  message: string;
+  phone: string;
+  isNewUser: boolean;
+  otpLength: number;
+  mode: 'static' | '2factor' | 'smtp';
+  expiresInSeconds: number;
+};
+
+export type VerifyPhoneOtpResponse = {
+  message: string;
+  isNewUser: boolean;
+  needsRole: boolean;
+  signupToken?: string;
+  phone?: string;
+  token?: string;
+  user?: AuthUser;
+};
+
+export async function sendPhoneOtpRequest(phone: string) {
+  const { data } = await client.post<SendPhoneOtpResponse>('/api/auth/phone/send-otp', {
+    phone: phone.trim(),
+  });
+  return data;
+}
+
+export async function verifyPhoneOtpRequest(input: {
+  phone: string;
+  otp?: string;
+  signupToken?: string;
+  role?: 'teacher' | 'student';
+  fullName?: string;
+}) {
+  const { data } = await client.post<VerifyPhoneOtpResponse>('/api/auth/phone/verify-otp', input);
+  return data;
+}
+
+export type CheckPhoneResponse = {
+  type?: 'phone' | 'email';
+  phone: string;
+  exists: boolean;
+  hasMpin: boolean;
+  authProvider?: string | null;
+};
+
+export type GoogleAuthResponse = {
+  message: string;
+  isNewUser: boolean;
+  needsRole: boolean;
+  signupToken?: string;
+  email?: string;
+  name?: string | null;
+  token?: string;
+  user?: AuthUser;
+};
+
+export async function googleAuthRequest(input: {
+  idToken?: string;
+  signupToken?: string;
+  role?: 'teacher' | 'student';
+  fullName?: string;
+}) {
+  const { data } = await client.post<GoogleAuthResponse>('/api/auth/google', input);
+  return data;
+}
+
+export async function checkPhoneStatusRequest(phone: string) {
+  const { data } = await client.post<CheckPhoneResponse>('/api/auth/phone/check', {
+    phone: phone.trim(),
+  });
+  return data;
+}
+
+export async function loginWithMpinRequest(phone: string, mpin: string) {
+  const { data } = await client.post<LoginResponse>('/api/auth/phone/login-mpin', {
+    phone: phone.trim(),
+    mpin,
+  });
+  return data;
+}
+
+export async function setMpinRequest(mpin: string, token: string) {
+  const { data } = await client.post<{ message: string; hasMpin: boolean }>(
+    '/api/auth/phone/set-mpin',
+    { mpin },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return data;
+}

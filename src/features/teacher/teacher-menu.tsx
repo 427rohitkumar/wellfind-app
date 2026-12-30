@@ -1,4 +1,5 @@
 /* eslint-disable max-lines-per-function */
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import * as React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -6,155 +7,144 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   ChevronRight,
-  ClipboardList,
   Clock,
   Close,
-  Flask,
   Landmark,
   LogOut,
   UserRound,
   Wallet,
 } from '@/components/ui/icons';
 import { COLORS, prettify } from '@/components/wf';
-import { useSignOut } from '@/features/admin/admin-menu';
+import { LogoutConfirmModal } from '@/components/wf/logout-confirm-modal';
+import { logoutRequest } from '@/features/auth/api';
 import { useAuthStore } from '@/features/auth/use-auth-store';
 
 /** The "⋯" sheet of the teacher app: everything that is not in the bottom bar. */
 export function TeacherMoreSheet({
   visible,
   onClose,
-  isApproved = false,
 }: {
   visible: boolean;
   onClose: () => void;
   isApproved?: boolean;
 }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const insets = useSafeAreaInsets();
   const user = useAuthStore.use.user();
-  const confirmSignOut = useSignOut();
+  const signOut = useAuthStore.use.signOut();
+  const [logoutOpen, setLogoutOpen] = React.useState(false);
+  const [loggingOut, setLoggingOut] = React.useState(false);
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logoutRequest().catch(() => undefined);
+      qc.clear();
+      setLogoutOpen(false);
+      signOut();
+      router.replace('/login');
+    }
+    finally {
+      setLoggingOut(false);
+    }
+  };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]}>
-        <View style={styles.handle} />
-        <View style={styles.head}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Menu</Text>
-            <Text style={styles.sub} numberOfLines={1}>{`${user?.name || user?.email} · ${prettify(user?.role)}`}</Text>
+    <>
+      <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+        <Pressable style={styles.backdrop} onPress={onClose} />
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + 12 }]}>
+          <View style={styles.handle} />
+          <View style={styles.head}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>Menu</Text>
+              <Text style={styles.sub} numberOfLines={1}>{`${user?.name || user?.email} · ${prettify(user?.role)}`}</Text>
+            </View>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close menu"><Close color={COLORS.muted} size={22} /></Pressable>
           </View>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close menu"><Close color={COLORS.muted} size={22} /></Pressable>
+
+          <Pressable
+            onPress={() => {
+              onClose();
+              router.push('/fees' as any);
+            }}
+            style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#F1F5F9' }]}
+          >
+            <View style={styles.icon}><Wallet color={COLORS.navy} size={18} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Fees &amp; Payouts</Text>
+              <Text style={styles.rowSub}>Registration fee &amp; earnings</Text>
+            </View>
+            <ChevronRight color="#94A3B8" size={18} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              onClose();
+              router.push('/history' as any);
+            }}
+            style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#F1F5F9' }]}
+          >
+            <View style={styles.icon}><Clock color={COLORS.navy} size={18} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Allocation History</Text>
+              <Text style={styles.rowSub}>Past and current student allocations</Text>
+            </View>
+            <ChevronRight color="#94A3B8" size={18} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              onClose();
+              router.push('/payment-details' as any);
+            }}
+            style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#F1F5F9' }]}
+          >
+            <View style={[styles.icon, { backgroundColor: '#E0F2FE' }]}>
+              <Landmark color="#0284C7" size={18} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Payment Details</Text>
+              <Text style={styles.rowSub}>Bank accounts & UPI for receiving payouts</Text>
+            </View>
+            <ChevronRight color="#94A3B8" size={18} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              onClose();
+              router.push('/profile' as any);
+            }}
+            style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#F1F5F9' }]}
+          >
+            <View style={styles.icon}><UserRound color={COLORS.navy} size={18} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Profile</Text>
+              <Text style={styles.rowSub}>Your details</Text>
+            </View>
+            <ChevronRight color="#94A3B8" size={18} />
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              onClose();
+              setLogoutOpen(true);
+            }}
+            style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#FEF2F2' }]}
+          >
+            <View style={[styles.icon, { backgroundColor: '#FEE2E2' }]}><LogOut color={COLORS.danger} size={18} /></View>
+            <Text style={[styles.label, { color: COLORS.danger }]}>Log out</Text>
+          </Pressable>
+          <Text style={styles.footer}>Powered by Builder Studio</Text>
         </View>
-
-        {isApproved
-          ? (
-              <Pressable
-                onPress={() => {
-                  onClose();
-                  router.push('/application' as any);
-                }}
-                style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#F1F5F9' }]}
-              >
-                <View style={styles.icon}><ClipboardList color={COLORS.navy} size={18} /></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>Application Status</Text>
-                  <Text style={styles.rowSub}>View submitted application</Text>
-                </View>
-                <ChevronRight color="#94A3B8" size={18} />
-              </Pressable>
-            )
-          : (
-              <Pressable
-                onPress={() => {
-                  onClose();
-                  router.push('/fees' as any);
-                }}
-                style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#F1F5F9' }]}
-              >
-                <View style={styles.icon}><Wallet color={COLORS.navy} size={18} /></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.label}>Fees & Registration</Text>
-                  <Text style={styles.rowSub}>Registration fee details</Text>
-                </View>
-                <ChevronRight color="#94A3B8" size={18} />
-              </Pressable>
-            )}
-
-        <Pressable
-          onPress={() => {
-            onClose();
-            router.push('/entry-tests' as any);
-          }}
-          style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#F1F5F9' }]}
-        >
-          <View style={styles.icon}><Flask color={COLORS.navy} size={18} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Entry Tests</Text>
-            <Text style={styles.rowSub}>Tests allocated to you and their results</Text>
-          </View>
-          <ChevronRight color="#94A3B8" size={18} />
-        </Pressable>
-
-        <Pressable
-          onPress={() => {
-            onClose();
-            router.push('/history' as any);
-          }}
-          style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#F1F5F9' }]}
-        >
-          <View style={styles.icon}><Clock color={COLORS.navy} size={18} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Allocation History</Text>
-            <Text style={styles.rowSub}>Past and current student allocations</Text>
-          </View>
-          <ChevronRight color="#94A3B8" size={18} />
-        </Pressable>
-
-        <Pressable
-          onPress={() => {
-            onClose();
-            router.push('/payment-details' as any);
-          }}
-          style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#F1F5F9' }]}
-        >
-          <View style={[styles.icon, { backgroundColor: '#E0F2FE' }]}>
-            <Landmark color="#0284C7" size={18} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Payment Details</Text>
-            <Text style={styles.rowSub}>Bank accounts & UPI for receiving payouts</Text>
-          </View>
-          <ChevronRight color="#94A3B8" size={18} />
-        </Pressable>
-
-        <Pressable
-          onPress={() => {
-            onClose();
-            router.push('/profile' as any);
-          }}
-          style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#F1F5F9' }]}
-        >
-          <View style={styles.icon}><UserRound color={COLORS.navy} size={18} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.label}>Profile</Text>
-            <Text style={styles.rowSub}>Your details</Text>
-          </View>
-          <ChevronRight color="#94A3B8" size={18} />
-        </Pressable>
-        <Pressable
-          onPress={() => {
-            onClose();
-            confirmSignOut();
-          }}
-          style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#FEF2F2' }]}
-        >
-          <View style={[styles.icon, { backgroundColor: '#FEE2E2' }]}><LogOut color={COLORS.danger} size={18} /></View>
-          <Text style={[styles.label, { color: COLORS.danger }]}>Log out</Text>
-        </Pressable>
-        <Text style={styles.footer}>Powered by Builder Studio</Text>
-      </View>
-    </Modal>
+      </Modal>
+      <LogoutConfirmModal
+        visible={logoutOpen}
+        busy={loggingOut}
+        onCancel={() => setLogoutOpen(false)}
+        onConfirm={() => void handleLogout()}
+      />
+    </>
   );
 }
 

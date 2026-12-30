@@ -1,5 +1,6 @@
 import axios from 'axios';
 import Env from 'env';
+import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 
 import { getAuthState } from '@/features/auth/use-auth-store';
@@ -17,7 +18,7 @@ function getBaseURL() {
     console.error('[api] EXPO_PUBLIC_API_URL is not configured. Check .env (EXPO_PUBLIC_API_URL_*).');
     return url;
   }
-  if (Platform.OS === 'android')
+  if (Platform.OS === 'android' && !Device.isDevice)
     return url.replace(LOOPBACK_HOST, (_match, scheme: string) => `${scheme}10.0.2.2`);
   return url;
 }

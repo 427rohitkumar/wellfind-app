@@ -1,166 +1,220 @@
-import type { MyApplication } from '../teaching-api';
+import type { TeacherAreaOverview, TeacherOnboardingProfile } from '../onboarding/api';
 import { useRouter } from 'expo-router';
 import * as React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Badge, Card, COLORS, formatDate, QueryState, Screen, SectionTitle, StatCard, StatusBadge } from '@/components/wf';
-import { BarChart } from '@/components/wf/charts';
+import { ChevronRight } from '@/components/ui/icons';
+import { Screen } from '@/components/wf';
 import { useAuthStore } from '@/features/auth/use-auth-store';
-import { getErrorMessage } from '@/lib/api/client';
-import { AllocationCard } from '../allocation-card';
-import { useMyAllocations } from '../api';
-import { useMyApplication, useTeacherMe } from '../teaching-api';
+import { client } from '@/lib/api/client';
+import { fetchTeacherAreaOverview, fetchTeacherOnboarding } from '../onboarding/api';
+import { useTeacherMe } from '../teaching-api';
+import { AreaOverviewSection } from './area-overview-section';
+import { GoLivePlanCard, LiveVisibilityCard } from './go-live-plan-card';
 
-function getNextAction(app?: MyApplication) {
-  if (!app)
-    return { title: 'Application Status', text: 'Check your application progress, documents, and registration fee.', cta: 'Open Application Status' };
-  const docsDone = [app.documents?.aadhaar?.uploaded, app.documents?.qualification?.uploaded].filter(Boolean).length;
-  const fee = app.registrationFee?.status;
-  if (app.rejected)
-    return { title: 'Application closed', text: 'Please contact the Wellfind team if you have any questions.', cta: 'View Application' };
-  if (['shortlisted', 'evaluation_completed'].includes(app.status) && fee === 'pending') {
-    return {
-      title: 'Pay the registration fee',
-      text: `You are shortlisted. Pay ₹${Number(app.registrationFee?.amount || 1000).toLocaleString('en-IN')} to move to approval.`,
-      cta: 'Go to Payment',
-    };
+type MiniDemoRequest = {
+  id: number;
+  initiatedBy?: 'parent' | 'teacher';
+  status: string;
+  bookingStatus?: string;
+  agreedMonthlyFee?: number | null;
+  parentFeeConfirmed?: boolean;
+};
+
+function NextActionStrip({
+  pendingIncoming,
+  awaitingFeeConfirm,
+  vacantNearby,
+  onOpenRequests,
+  onOpenMap,
+}: {
+  pendingIncoming: number;
+  awaitingFeeConfirm: number;
+  vacantNearby: number;
+  onOpenRequests: () => void;
+  onOpenMap: () => void;
+}) {
+  let label = '';
+  let sub = '';
+  let cta = '';
+  let onPress = onOpenMap;
+
+  if (pendingIncoming > 0) {
+    label = `${pendingIncoming} new request${pendingIncoming > 1 ? 's' : ''} waiting`;
+    sub = 'Reply quickly to unlock direct calls & win demos';
+    cta = 'View';
+    onPress = onOpenRequests;
   }
-  if (fee === 'submitted')
-    return { title: 'Payment is being verified', text: 'We received your payment details and will confirm shortly.', cta: 'View Status' };
-  if (docsDone < 2)
-    return { title: 'Upload your documents', text: `${docsDone} of 2 documents uploaded. Add your Aadhaar and qualification proof.`, cta: 'Upload Documents' };
-  return { title: 'Your application is under review', text: 'Our team is reviewing your profile. Once approved, all teaching features will unlock automatically.', cta: 'View Status' };
-}
+  else if (awaitingFeeConfirm > 0) {
+    label = `${awaitingFeeConfirm} fee confirmation${awaitingFeeConfirm > 1 ? 's' : ''} pending`;
+    sub = 'Confirmed tuition waiting for final fee sign-off';
+    cta = 'Open';
+    onPress = onOpenRequests;
+  }
+  else if (vacantNearby > 0) {
+    label = `${vacantNearby} vacant student${vacantNearby > 1 ? 's' : ''} nearby`;
+    sub = 'Tap map pins to send a teaching request directly';
+    cta = 'Explore';
+    onPress = onOpenMap;
+  }
+  else {
+    return null;
+  }
 
-const PALETTE = ['#0D9488', '#0284C7', '#D97706', '#16A34A', '#94A3B8', '#7C3AED'];
-function count(items: string[]) {
-  const out: Record<string, number> = {};
-  items.forEach((k) => {
-    if (k)
-      out[k] = (out[k] ?? 0) + 1;
-  });
-  return Object.entries(out).map(([label, value], i) => ({ label, value, color: PALETTE[i % PALETTE.length] }));
-}
-
-function PendingApprovalCard({ app, onOpen }: { app?: MyApplication; onOpen: () => void }) {
-  const next = getNextAction(app);
   return (
-    <Card>
-      <Badge label={app?.rejected ? 'Closed' : 'Awaiting approval'} tone={app?.rejected ? 'danger' : 'warn'} />
-      <Text style={{ fontSize: 17, fontWeight: '800', color: COLORS.text, marginTop: 10, fontFamily: 'Inter' }}>{next.title}</Text>
-      <Text style={{ fontSize: 13, color: COLORS.muted, marginTop: 6, lineHeight: 19, fontFamily: 'Inter' }}>{next.text}</Text>
-      <Pressable
-        onPress={onOpen}
-        style={{
-          marginTop: 14,
-          backgroundColor: COLORS.teal,
-          borderRadius: 12,
-          paddingVertical: 11,
-          paddingHorizontal: 16,
-          alignItems: 'center',
-        }}
-      >
-        <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14, fontFamily: 'Inter' }}>{next.cta}</Text>
-      </Pressable>
-    </Card>
+    <Pressable style={styles.nextActionCard} onPress={onPress}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.nextActionLabel}>{`NEXT ACTION • ${label.toUpperCase()}`}</Text>
+        <Text style={styles.nextActionSub}>{sub}</Text>
+      </View>
+      <View style={styles.nextActionPill}>
+        <Text style={styles.nextActionCta}>{cta}</Text>
+        <ChevronRight size={13} color="#FFFFFF" />
+      </View>
+    </Pressable>
+  );
+}
+
+function GrowthInsightsCard({
+  overview,
+  isLive,
+  saasOptIn,
+  onOpenProfile,
+}: {
+  overview: TeacherAreaOverview | null;
+  isLive: boolean;
+  saasOptIn: boolean;
+  onOpenProfile: () => void;
+}) {
+  return (
+    <View style={styles.growthWrap}>
+      <View style={styles.growthCard}>
+        <Text style={styles.growthTitle}>
+          {saasOptIn ? 'Smart Tracking Active ✓' : 'Boost Earnings with Smart Tracking'}
+        </Text>
+        <Text style={styles.growthText}>
+          {saasOptIn
+            ? 'You earn +₹200/mo extra per student with live attendance, tests & progress reports that build parent trust.'
+            : isLive
+              ? 'Enable Smart Tracking (+₹200/mo extra earning & higher parent trust) to stand out on the map.'
+              : 'Complete verification above so nearby parents can discover your profile and send demo requests.'}
+        </Text>
+        {isLive && !saasOptIn
+          ? (
+              <Pressable style={styles.saasCtaBtn} onPress={onOpenProfile}>
+                <Text style={styles.saasCtaText}>Enable Smart Tracking (+₹200/mo)</Text>
+              </Pressable>
+            )
+          : null}
+        {overview
+          ? (
+              <View style={styles.growthTipBox}>
+                <Text style={styles.growthTipTitle}>
+                  {`Demand in ${overview.center.locality}: ${overview.demandLevel}`}
+                </Text>
+                <Text style={styles.growthTipSub}>
+                  {`${overview.activeParentsCount} active students and ${overview.nearbyTeachersCount} teachers within ${overview.center.radiusKm} km.`}
+                </Text>
+              </View>
+            )
+          : null}
+      </View>
+    </View>
   );
 }
 
 export function HomeScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const user = useAuthStore.use.user();
-  const q = useMyAllocations();
   const me = useTeacherMe();
-  const app = useMyApplication();
-  const isApproved
-    = me.data?.approvalStatus === 'approved'
-      || me.data?.status === 'approved'
-      || app.data?.approved === true
-      || app.data?.status === 'approved';
-  const all = q.data?.docs ?? [];
-  const pending = all.filter(a => a.status === 'assigned');
-  const live = all.filter(a => ['assigned', 'accepted', 'active'].includes(a.status));
-  const fee = me.data?.registrationFee;
-  const name = me.data?.name || app.data?.fullName || user?.name || user?.email?.split('@')[0] || 'Teacher';
+  const [profile, setProfile] = React.useState<TeacherOnboardingProfile | null>(null);
+  const [overview, setOverview] = React.useState<TeacherAreaOverview | null>(null);
+  const [demoReqs, setDemoReqs] = React.useState<MiniDemoRequest[]>([]);
+  const [refreshing, setRefreshing] = React.useState(false);
+
+  const loadDashboard = React.useCallback(async () => {
+    const [p, area, reqs] = await Promise.all([
+      fetchTeacherOnboarding().catch(() => null),
+      fetchTeacherAreaOverview().catch(() => null),
+      client.get<{ requests: MiniDemoRequest[] }>('/api/teachers/me/demo-requests').then(r => r.data.requests ?? []).catch(() => [] as MiniDemoRequest[]),
+    ]);
+    setProfile(p);
+    setOverview(area);
+    setDemoReqs(reqs);
+  }, []);
+
+  React.useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  const isLive = Boolean(profile?.isLiveOnMap);
+  const name = profile?.name || me.data?.name || user?.name || user?.email?.split('@')[0] || 'Teacher';
+  const pendingIncoming = demoReqs.filter(r => r.status === 'pending' && r.initiatedBy !== 'teacher').length;
+  const awaitingFeeConfirm = demoReqs.filter(r => r.bookingStatus === 'confirmed' && Boolean(r.agreedMonthlyFee) && !r.parentFeeConfirmed).length;
+  const vacantNearby = (overview?.parentPins ?? []).filter(pin => pin.dotColor !== 'red').length;
 
   return (
     <Screen
       title={`Hello, ${name}`}
-      subtitle="Teacher portal"
+      subtitle="Teacher Portal"
       titleStyle={styles.headerTitle}
       subtitleStyle={styles.headerSubtitle}
-      refreshing={q.isRefetching || app.isRefetching}
+      refreshing={refreshing}
       onRefresh={() => {
-        void q.refetch();
-        void me.refetch();
-        void app.refetch();
+        setRefreshing(true);
+        void Promise.all([me.refetch(), loadDashboard()]).finally(() => setRefreshing(false));
       }}
       bottomInset={insets.bottom + 70}
     >
-      {!isApproved
-        ? <PendingApprovalCard app={app.data} onOpen={() => router.push('/application' as any)} />
+      {!isLive
+        ? (
+            <GoLivePlanCard
+              locality={profile?.locality}
+              name={name}
+              gender={profile?.gender}
+              phone={profile?.mobile}
+              email={profile?.email}
+              latitude={profile?.latitude}
+              longitude={profile?.longitude}
+              radiusKm={profile?.serviceRadiusKm}
+              kyc={profile?.kyc}
+              onActivated={() => void loadDashboard()}
+            />
+          )
         : (
-            <>
-              {me.data
-                ? (
-                    <View style={{ marginBottom: 10, alignSelf: 'flex-start' }}>
-                      <Badge label={me.data.availabilityStatus === 'free' ? 'Available for students' : 'Currently busy'} tone={me.data.availabilityStatus === 'free' ? 'ok' : 'warn'} />
-                    </View>
-                  )
-                : null}
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 6 }}>
-                <StatCard label="Allocated students" value={all.length} tone="info" helper="All time" />
-                <StatCard label="Current students" value={live.length} tone="ok" helper="Assigned, accepted or active" />
-                <StatCard label="Awaiting your response" value={pending.length} tone="warn" helper="Accept or reject" />
-                <StatCard label="Registration fee" value={fee?.status ? fee.status.charAt(0).toUpperCase() + fee.status.slice(1) : '—'} tone={fee?.status === 'paid' || fee?.status === 'waived' ? 'ok' : 'warn'} helper={fee?.year ? `Academic year ${fee.year}` : undefined} />
-              </View>
-
-              <SectionTitle
-                action={(
-                  <Pressable onPress={() => router.push('/requirements' as any)}>
-                    <Text style={{ color: COLORS.teal, fontWeight: '700', fontSize: 13 }}>View all</Text>
-                  </Pressable>
-                )}
-              >
-                Waiting for you
-              </SectionTitle>
-              <QueryState
-                isLoading={q.isLoading}
-                error={q.isError ? getErrorMessage(q.error) : null}
-                onRetry={() => q.refetch()}
-                isEmpty={pending.length === 0}
-                emptyTitle="No pending requests"
-                emptyMessage="You are all caught up."
-              >
-                {pending.slice(0, 3).map(a => <AllocationCard key={a.id} item={a} onPress={() => router.push(`/teacher-student/${a.id}` as any)} />)}
-              </QueryState>
-
-              {all.length > 0
-                ? (
-                    <>
-                      <SectionTitle>Allocations by status</SectionTitle>
-                      <Card><BarChart items={count(all.map(a => a.status))} maxBars={6} /></Card>
-                      <SectionTitle>Subjects taught</SectionTitle>
-                      <Card><BarChart items={count(all.map(a => a.subject))} maxBars={6} /></Card>
-                      <SectionTitle>Recent allocations</SectionTitle>
-                      <Card>
-                        {all.slice(0, 5).map(a => (
-                          <Pressable key={a.id} onPress={() => router.push(`/teacher-student/${a.id}` as any)} style={{ paddingVertical: 7, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <View style={{ flex: 1 }}>
-                              <Text style={{ fontWeight: '700', color: COLORS.text }}>{a.student?.name}</Text>
-                              <Text style={{ color: COLORS.muted, fontSize: 12 }}>{[a.student?.studentClass, a.subject, formatDate(a.allocatedAt)].filter(Boolean).join(' • ')}</Text>
-                            </View>
-                            <StatusBadge status={a.status} />
-                          </Pressable>
-                        ))}
-                      </Card>
-                    </>
-                  )
-                : null}
-            </>
+            <LiveVisibilityCard
+              locality={profile?.locality}
+              name={name}
+              gender={profile?.gender}
+              latitude={profile?.latitude}
+              longitude={profile?.longitude}
+              radiusKm={profile?.serviceRadiusKm}
+              planType={profile?.planType}
+              kyc={profile?.kyc}
+              parentPins={overview?.parentPins}
+              onUploaded={() => void loadDashboard()}
+            />
           )}
+      {overview ? <AreaOverviewSection overview={overview} /> : null}
+      {isLive
+        ? (
+            <NextActionStrip
+              pendingIncoming={pendingIncoming}
+              awaitingFeeConfirm={awaitingFeeConfirm}
+              vacantNearby={vacantNearby}
+              onOpenRequests={() => router.push('/(app)/requests' as any)}
+              onOpenMap={() => router.push('/(app)/map' as any)}
+            />
+          )
+        : null}
+      <GrowthInsightsCard
+        overview={overview}
+        isLive={isLive}
+        saasOptIn={Boolean(profile?.saasOptIn)}
+        onOpenProfile={() => router.push('/(app)/profile' as any)}
+      />
     </Screen>
   );
 }
@@ -178,42 +232,84 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     fontFamily: 'Inter',
   },
-  headerRight: {
+  subTabTrack: {
     flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 999,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 12,
+  },
+  subTabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 999,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  subTabBtnActive: {
+    backgroundColor: '#059669',
+  },
+  subTabText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  subTabTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  growthWrap: { gap: 12 },
+  growthCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     gap: 8,
   },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  growthTitle: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
+  growthText: { fontSize: 12.5, color: '#64748B', lineHeight: 18 },
+  growthTipBox: {
+    backgroundColor: '#F0FDFA',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#CCFBF1',
+    gap: 3,
+    marginTop: 2,
+  },
+  growthTipTitle: { fontSize: 13, fontWeight: '700', color: '#0F766E' },
+  growthTipSub: { fontSize: 11.5, color: '#334155' },
+  nextActionCard: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: '#101D36',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 12,
   },
-  profileBtn: {
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-    padding: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  nextActionLabel: { fontSize: 11, fontWeight: '900', color: '#35D0BA', letterSpacing: 0.4 },
+  nextActionSub: { fontSize: 12, color: '#E2E8F0', fontWeight: '500' },
+  nextActionPill: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 2,
+    backgroundColor: '#0D9488',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
   },
-  profileAvatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#334155',
-  },
-  profileAvatarFallback: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: COLORS.teal,
+  nextActionCta: { fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' },
+  saasCtaBtn: {
+    backgroundColor: '#0D9488',
+    borderRadius: 10,
+    paddingVertical: 9,
     alignItems: 'center',
-    justifyContent: 'center',
+    marginTop: 2,
   },
+  saasCtaText: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
 });
