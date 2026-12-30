@@ -16,7 +16,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Camera, Lock } from '@/components/ui/icons';
 import {
-  Badge,
   Button,
   Card,
   Chips,
