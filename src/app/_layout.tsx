@@ -128,8 +128,9 @@ export default function RootLayout() {
     <Providers onLayout={onLayoutRootView}>
       <Stack>
         <Stack.Screen name="(app)" options={{ headerShown: false }} />
-        <Stack.Screen name="admin" options={{ headerShown: false }} />
         <Stack.Screen name="parent" options={{ headerShown: false }} />
+        <Stack.Screen name="join-role/teacher" options={{ headerShown: false }} />
+        <Stack.Screen name="join-role/student" options={{ headerShown: false }} />
         <Stack.Screen name="parent-teacher/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="teacher-student/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="entry-tests" options={{ headerShown: false }} />

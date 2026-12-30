@@ -1,31 +1,36 @@
 import { Redirect, Tabs, usePathname } from 'expo-router';
 import * as React from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Award, ClipboardList, House, UserRound } from '@/components/ui/icons';
+import { getUserAppRoles } from '@/features/auth/active-app-mode';
 import { useAuthStore as useAuth } from '@/features/auth/use-auth-store';
+import { useRequestBadgeStore } from '@/features/notifications/request-badge-store';
 import { fetchParentDemoRequests } from '@/features/parent/map/api';
 import { fetchParentRequirement } from '@/features/parent/onboarding/api';
 import { ParentOnboardingScreen } from '@/features/parent/onboarding/parent-onboarding-screen';
-import { isAdminRole, isParentStudentRole } from '@/lib/auth/utils';
 
 function useIncomingRequestsCount(enabled: boolean) {
-  const [incomingCount, setIncomingCount] = React.useState(0);
+  const incomingCount = useRequestBadgeStore(s => s.parentBadgeCount);
+  const sync = useRequestBadgeStore(s => s.syncParentRequests);
   const load = React.useCallback(async () => {
     try {
       const list = await fetchParentDemoRequests();
-      setIncomingCount((list ?? []).filter(r => r.initiatedBy === 'teacher' && r.status === 'pending').length);
+      sync(list ?? []);
     }
     catch {
-      setIncomingCount(0);
+      // keep last known badge
     }
-  }, []);
+  }, [sync]);
   React.useEffect(() => {
     if (!enabled)
       return undefined;
     void load();
-    const timer = setInterval(() => void load(), 30_000);
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active')
+        void load();
+    }, 45_000);
     return () => clearInterval(timer);
   }, [enabled, load]);
   return incomingCount;
@@ -165,9 +170,10 @@ export default function ParentLayout() {
 
   if (status === 'signOut')
     return <Redirect href="/login" />;
-  if (isAdminRole(user?.role))
-    return <Redirect href="/admin" />;
-  if (!isParentStudentRole(user?.role))
+  const appRoles = getUserAppRoles(user);
+  if (appRoles.length === 0)
+    return <Redirect href="/login" />;
+  if (!appRoles.includes('student'))
     return <Redirect href="/" />;
 
   return <ParentAuthenticatedShell />;

@@ -24,6 +24,7 @@ export type DailySessionItem = {
   focusLevel?: 'high' | 'medium' | 'needs_attention' | null;
   teacherRemarks?: string | null;
   homeworkDone?: boolean;
+  voiceSummaryUrl?: string | null;
   attachments?: SmartAttachment[] | null;
 };
 
@@ -45,6 +46,10 @@ export type SyllabusItem = {
   chapterTitle: string;
   status: 'not_started' | 'in_progress' | 'completed';
   progressPercent: number;
+  teacherChecked?: boolean;
+  teacherCheckedAt?: string | null;
+  studentChecked?: boolean;
+  studentCheckedAt?: string | null;
   notes?: string | null;
 };
 
@@ -192,6 +197,8 @@ export type SmartTrackingOverview = {
     saasOptIn: boolean;
     classStartedAt: string | null;
     hasStudentLocation: boolean;
+    studentCoords?: { latitude: number; longitude: number } | null;
+    teacherCoords?: { latitude: number; longitude: number } | null;
   };
   activeSession: DailySessionItem | null;
   todaySession: DailySessionItem | null;
@@ -244,6 +251,7 @@ export async function checkOutSession(
     homeworkAssigned?: string;
     focusLevel?: 'high' | 'medium' | 'needs_attention';
     teacherRemarks?: string;
+    voiceSummaryUrl?: string;
     attachments?: SmartAttachment[];
   },
 ) {
@@ -280,6 +288,33 @@ export async function updateSyllabusStatus(
   status: 'not_started' | 'in_progress' | 'completed',
 ) {
   const { data } = await client.patch(`/api/smart-tracking/${demoRequestId}/syllabus`, { itemId, status });
+  return data;
+}
+
+export async function toggleMutualSyllabusCheck(
+  demoRequestId: number,
+  itemId: number,
+  patch: { teacherChecked?: boolean; studentChecked?: boolean },
+) {
+  const { data } = await client.patch<{ message: string; item: SyllabusItem }>(
+    `/api/smart-tracking/${demoRequestId}/syllabus`,
+    { itemId, ...patch },
+  );
+  return data;
+}
+
+export async function sendDelayAlert(demoRequestId: number, delayMinutes: 10 | 15 | 20) {
+  const { data } = await client.post<{ message: string; delayMinutes: number; sentAt: string }>(
+    `/api/smart-tracking/${demoRequestId}/sessions/delay-alert`,
+    { delayMinutes },
+  );
+  return data;
+}
+
+export async function uploadVoiceSummaryAudio(formData: FormData) {
+  const { data } = await client.post<{ url: string }>('/api/uploads', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
   return data;
 }
 
@@ -392,6 +427,47 @@ export async function updateSmartTrackingEntitlement(
   const { data } = await client.post<{ message: string; entitlement: SmartTrackingEntitlement }>(
     `/api/smart-tracking/${demoRequestId}/entitlement`,
     { action, ...extra },
+  );
+  return data;
+}
+
+export type LeaderboardEntry = {
+  rank: number;
+  initials: string;
+  value: number;
+  isCurrentStudent: boolean;
+};
+
+export type LeaderboardResponse = {
+  metric: 'score' | 'streak';
+  optedIn: boolean;
+  canToggle: boolean;
+  peerGroupLabel: string;
+  totalParticipants: number;
+  entries: LeaderboardEntry[];
+  myEntry: {
+    rank: number | null;
+    initials: string;
+    value: number;
+    isCurrentStudent: true;
+  };
+};
+
+export async function fetchAreaLeaderboard(
+  demoRequestId: number,
+  metric: 'score' | 'streak' = 'score',
+) {
+  const { data } = await client.get<LeaderboardResponse>(
+    `/api/smart-tracking/${demoRequestId}/leaderboard`,
+    { params: { metric } },
+  );
+  return data;
+}
+
+export async function toggleAreaLeaderboard(demoRequestId: number, optIn: boolean) {
+  const { data } = await client.patch<{ message: string; optedIn: boolean }>(
+    `/api/smart-tracking/${demoRequestId}/leaderboard`,
+    { optIn },
   );
   return data;
 }

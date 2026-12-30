@@ -1,60 +1,21 @@
-import type ViewShotType from 'react-native-view-shot';
 import type { SmartTrackingOverview } from './api';
 import { useRouter } from 'expo-router';
 import * as React from 'react';
 import {
-  Linking,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { showMessage } from 'react-native-flash-message';
-import Svg, { Path } from 'react-native-svg';
 
 import { getErrorMessage } from '@/lib/api/client';
 import {
   confirmFeeReceipt,
-  fetchMonthlyReport,
-  getMonthlyReportPdfUrl,
   updateSmartTrackingEntitlement,
 } from './api';
-import { SimpleBarChart, SimplePieChart } from './monthly-report-detail-screen';
-
-// eslint-disable-next-line unused-imports/no-unused-vars
-function loadViewShot(): (typeof ViewShotType) | null {
-  try {
-    const mod = require('react-native-view-shot');
-    return (mod?.default ?? mod) as typeof ViewShotType;
-  }
-  catch {
-    return null;
-  }
-}
-
-// eslint-disable-next-line unused-imports/no-unused-vars
-function loadRNShare(): { open: (opts: Record<string, unknown>) => Promise<unknown> } | null {
-  try {
-    const mod = require('react-native-share');
-    return (mod?.default ?? mod) ?? null;
-  }
-  catch {
-    return null;
-  }
-}
-
-// eslint-disable-next-line unused-imports/no-unused-vars
-function loadExpoSharing(): { isAvailableAsync: () => Promise<boolean>; shareAsync: (uri: string, opts?: Record<string, unknown>) => Promise<void> } | null {
-  try {
-    return require('expo-sharing');
-  }
-  catch {
-    return null;
-  }
-}
 
 function fmtMonthLabel(monthKey: string): string {
   const m = String(monthKey || '').match(/^(\d{4})-(\d{2})$/);
@@ -98,31 +59,6 @@ function daysBetweenUTC(startIso: string, endIso: string): number {
   if (Number.isNaN(s) || Number.isNaN(e))
     return 0;
   return Math.max(0, Math.round((e - s) / 86_400_000));
-}
-
-function CalendarIcon({ color = '#0F766E', size = 14 }: { color?: string; size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM16 2v4M8 2v4M3 10h18" />
-    </Svg>
-  );
-}
-
-function ClockIcon({ color = '#0F766E', size = 16 }: { color?: string; size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2" />
-    </Svg>
-  );
-}
-
-// eslint-disable-next-line unused-imports/no-unused-vars
-function ChevronToggleIcon({ expanded }: { expanded: boolean }) {
-  return (
-    <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
-      <Path d={expanded ? 'M18 15l-6-6-6 6' : 'M6 9l6 6 6-6'} />
-    </Svg>
-  );
 }
 
 function AnalyticsHeroCard({ data }: { data: SmartTrackingOverview }) {
@@ -219,44 +155,6 @@ function AnalyticsHeroCard({ data }: { data: SmartTrackingOverview }) {
         </View>
       </View>
     </View>
-  );
-}
-
-// eslint-disable-next-line unused-imports/no-unused-vars
-function TimingQuickRow({
-  slot,
-  schedule,
-  onOpenSchedule,
-}: {
-  slot?: string;
-  schedule?: string;
-  onOpenSchedule?: () => void;
-}) {
-  const displaySlot = (slot || '').split('·')[0]?.trim() || 'Timing not set';
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.timingCard, pressed && onOpenSchedule && { opacity: 0.85 }]}
-      onPress={onOpenSchedule}
-      disabled={!onOpenSchedule}
-    >
-      <View style={styles.timingIconBox}>
-        <ClockIcon color="#0F766E" size={16} />
-      </View>
-      <View style={{ flex: 1, gap: 1 }}>
-        <Text style={styles.timingTitle}>{displaySlot}</Text>
-        <Text style={styles.metaText} numberOfLines={1}>
-          {schedule || 'Tap to view monthly schedule & attendance calendar'}
-        </Text>
-      </View>
-      {onOpenSchedule
-        ? (
-            <View style={styles.calLinkPill}>
-              <CalendarIcon color="#0F766E" size={13} />
-              <Text style={styles.calLinkText}>Calendar</Text>
-            </View>
-          )
-        : null}
-    </Pressable>
   );
 }
 
@@ -444,50 +342,6 @@ function RecordsTabCard({
   );
 }
 
-function MonthlyReportPreviewCard({ data }: { data: SmartTrackingOverview }) {
-  const router = useRouter();
-  const monthLabel = fmtMonthLabel(data.monthKey);
-  const attPct = data.feeLedger.attendancePercent || 0;
-  const sylPct = data.syllabus.summary.completionPercent || 0;
-  const avgTestPct = data.tests.length > 0
-    ? Math.round(data.tests.reduce((acc, t) => acc + Number(t.percentage || 0), 0) / data.tests.length)
-    : 0;
-  const basePath = data.role === 'parent' ? '/parent/tracking' : '/(app)/tracking';
-
-  return (
-    <View style={styles.reportShell}>
-      <View style={styles.rowBetween}>
-        <Text style={styles.reportHeading}>Monthly Report</Text>
-        <Text style={styles.reportPeriod}>{monthLabel}</Text>
-      </View>
-
-      <View style={styles.reportSplitRow}>
-        <View style={styles.reportSplitPane}>
-          <SimplePieChart percent={attPct} size={62} stroke={8} label="Attendance" />
-        </View>
-        <View style={styles.reportSplitDivider} />
-        <View style={styles.reportSplitPane}>
-          <SimpleBarChart
-            height={66}
-            bars={[
-              { label: 'Att.', value: attPct, color: '#0D9488' },
-              { label: 'Syl.', value: sylPct, color: '#16A34A' },
-              { label: 'Tests', value: data.tests.length > 0 ? avgTestPct : 0, color: avgTestPct < 60 && data.tests.length > 0 ? '#DC2626' : '#0F766E' },
-            ]}
-          />
-        </View>
-      </View>
-
-      <Pressable
-        style={({ pressed }) => [styles.viewReportBtn, pressed && { opacity: 0.85 }]}
-        onPress={() => router.push(`${basePath}/report/${data.tuition.id}` as any)}
-      >
-        <Text style={styles.viewReportBtnText}>View Full Report ›</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 function PlanCancelFooterCard({
   data,
   onReload,
@@ -553,14 +407,11 @@ function PlanCancelFooterCard({
 export function FeesTab({
   data,
   onReload,
-  onOpenSchedule: _onOpenSchedule,
 }: {
   data: SmartTrackingOverview;
   onReload: () => Promise<void>;
-  onOpenSchedule?: () => void;
 }) {
   const isParent = data.role === 'parent';
-  const [_busy, setBusy] = React.useState(false);
 
   const handleConfirmReceipt = async (paymentId: number) => {
     try {
@@ -571,27 +422,6 @@ export function FeesTab({
     catch (err) {
       showMessage({ message: getErrorMessage(err), type: 'danger' });
     }
-  };
-
-  const _handleShareReport = async () => {
-    setBusy(true);
-    try {
-      const report = await fetchMonthlyReport(data.tuition.id, data.monthKey);
-      await Share.share({ message: report.shareText });
-    }
-    catch (err) {
-      showMessage({ message: getErrorMessage(err), type: 'danger' });
-    }
-    finally {
-      setBusy(false);
-    }
-  };
-
-  const _handleOpenPdf = () => {
-    const url = getMonthlyReportPdfUrl(data.tuition.id, data.monthKey);
-    void Linking.openURL(url).catch(() => {
-      showMessage({ message: 'Could not open PDF report.', type: 'danger' });
-    });
   };
 
   return (
@@ -606,10 +436,7 @@ export function FeesTab({
         onConfirmReceipt={id => void handleConfirmReceipt(id)}
       />
 
-      {/* 3. Compact Monthly Report Preview (Pie + Bar Chart -> Detail Page) */}
-      <MonthlyReportPreviewCard data={data} />
-
-      {/* 4. Active Plan & Cancel Window (Very Bottom) */}
+      {/* 3. Active Plan & Cancel Window (Very Bottom) */}
       <PlanCancelFooterCard data={data} onReload={onReload} />
     </View>
   );

@@ -109,62 +109,6 @@ function SaveAreaPopup({
   );
 }
 
-// eslint-disable-next-line unused-imports/no-unused-vars
-function RadiusBottomSheet({
-  radiusKm,
-  onRadiusChange,
-  onSavePress,
-}: {
-  radiusKm?: string;
-  onRadiusChange?: (next: string) => void;
-  onSavePress: () => void;
-}) {
-  return (
-    <View style={styles.bottomSheet}>
-      {onRadiusChange
-        ? (
-            <>
-              <View style={styles.radiusTitleRow}>
-                <Text style={styles.sheetTitle}>Traveling Radius</Text>
-                <Text style={styles.radiusBadge}>
-                  {radiusKm || '2'}
-                  {' '}
-                  km
-                </Text>
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipsHScroll}
-              >
-                {RADIUS_PRESETS.map((r) => {
-                  const active = (radiusKm || '2') === r;
-                  return (
-                    <Pressable
-                      key={r}
-                      style={[styles.chip, active && styles.chipActive]}
-                      onPress={() => onRadiusChange(r)}
-                    >
-                      <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                        {r}
-                        {' '}
-                        km
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </>
-          )
-        : null}
-
-      <Pressable style={styles.confirmSaveBtn} onPress={onSavePress}>
-        <Text style={styles.confirmSaveText}>Save Location</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 function MapTopOverlay({
   locating,
   onClose,

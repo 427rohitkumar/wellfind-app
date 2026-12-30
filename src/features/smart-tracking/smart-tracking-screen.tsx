@@ -269,7 +269,7 @@ export function SmartTrackingScreen({ demoRequestId }: { demoRequestId: number }
                 ? <TodayTab data={data} onReload={load} />
                 : tab === 'progress'
                   ? <ProgressTab data={data} onReload={load} />
-                  : <FeesTab data={data} onReload={load} onOpenSchedule={() => setTab('today')} />}
+                  : <FeesTab data={data} onReload={load} />}
     </Screen>
   );
 }

@@ -103,7 +103,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Play Store needs a higher versionCode for every upload: ANDROID_VERSION_CODE=2 pnpm prebuild:production ...
     versionCode: Number(process.env.ANDROID_VERSION_CODE) || 1,
     // Not used by the app: keep them out of the Play Store listing (fewer permission questions in review).
-    blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.WRITE_EXTERNAL_STORAGE'],
+    blockedPermissions: ['android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.WRITE_EXTERNAL_STORAGE'],
     ...(googleServicesFile ? { googleServicesFile } : {}),
   },
   web: {
@@ -164,6 +164,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         color: '#0D9488',
         defaultChannel: 'wellfind-default',
+      },
+    ],
+    [
+      'expo-speech-recognition',
+      {
+        microphonePermission: 'Allow microphone access to dictate class summaries.',
+        speechRecognitionPermission: 'Allow speech recognition to dictate class summaries.',
+        androidSpeechServicePackages: ['com.google.android.googlequicksearchbox'],
       },
     ],
     ['app-icon-badge', appIconBadgeConfig],

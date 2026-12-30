@@ -9,7 +9,9 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Camera, LogOut, Pencil } from '@/components/ui/icons';
 import { Screen } from '@/components/wf';
+import { AppModeSwitcherCard } from '@/features/auth/components/app-mode-switcher-card';
 import { signOut, useAuthStore } from '@/features/auth/use-auth-store';
+import { DEFAULT_PARENT_AVATAR, DEFAULT_STUDENT_AVATAR } from '@/features/teacher/teacher-avatar';
 import { getErrorMessage } from '@/lib/api/client';
 import { getItem, setItem } from '@/lib/storage';
 import { fetchParentRequirement, saveParentRequirement } from '../onboarding/api';
@@ -93,11 +95,11 @@ function ProfileHeroCard({
           {avatarUri
             ? <Image source={{ uri: avatarUri }} style={styles.avatarImg} />
             : (
-                <View style={styles.avatarFallback}>
-                  <Text style={styles.avatarInitial}>
-                    {(displayName || 'S').charAt(0).toUpperCase()}
-                  </Text>
-                </View>
+                <Image
+                  source={isStudent ? DEFAULT_STUDENT_AVATAR : DEFAULT_PARENT_AVATAR}
+                  style={styles.avatarImg}
+                  resizeMode="cover"
+                />
               )}
         </View>
         <View style={styles.camBadge}>
@@ -355,6 +357,10 @@ export function ParentProfileScreen() {
         onClose={() => setEditSection('none')}
         onSave={patch => void saveSectionPatch(patch, 'Preferences')}
       />
+
+      <View style={{ marginTop: 12, marginBottom: 12 }}>
+        <AppModeSwitcherCard currentMode="student" />
+      </View>
 
       <Pressable style={styles.signOutBtn} onPress={signOut}>
         <LogOut size={16} color="#DC2626" />

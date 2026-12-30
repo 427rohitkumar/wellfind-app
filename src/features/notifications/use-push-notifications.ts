@@ -15,7 +15,7 @@ import { CHANNEL_ID, configureForegroundDisplay, ensureChannel, getFcmToken, req
 
 configureForegroundDisplay();
 
-const POLL_INTERVAL_MS = 15_000;
+const POLL_INTERVAL_MS = 45_000;
 
 /** Permission -> FCM token -> register with the backend. Never throws: push is optional, the app works without it. */
 export async function registerForPush() {
@@ -214,7 +214,8 @@ export function usePushNotifications() {
 
     checkLatest();
     const pollTimer = setInterval(() => {
-      checkLatest();
+      if (AppState.currentState === 'active')
+        checkLatest();
     }, POLL_INTERVAL_MS);
 
     const tokenSub = Notifications.addPushTokenListener((t) => {

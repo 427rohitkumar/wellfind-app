@@ -10,7 +10,7 @@ import { ArrowRight, Camera, ShieldCheck } from '@/components/ui/icons';
 import { useAuthStore } from '@/features/auth/use-auth-store';
 import { getErrorMessage } from '@/lib/api/client';
 import { createTeacherPlanOrder, uploadTeacherKycDoc, verifyTeacherPlanPayment } from '../onboarding/api';
-import { UNVERIFY_TICK_ICON, useInlinedAssetUri, useInlinedDefaultTeacherAvatar, VERIFY_TICK_ICON } from '../teacher-avatar';
+import { isWebViewSafeUri, UNVERIFY_TICK_ICON, useInlinedAssetUri, useInlinedDefaultTeacherAvatar, VERIFY_TICK_ICON } from '../teacher-avatar';
 import { RazorpayCheckoutModal } from './razorpay-checkout-modal';
 
 function buildPreviewMapHtml(opts: {
@@ -26,9 +26,12 @@ function buildPreviewMapHtml(opts: {
   parentPins?: ParentPopulationPin[];
 }) {
   const radiusMeters = Math.max(120, Math.round((opts.radiusKm / 1.4) * 1000));
-  const safeAvatar = (opts.avatarUrl ?? '').replace(/[<>&'"]/g, '');
-  const imgSrc = safeAvatar || opts.defaultAvatarSrc;
-  const innerHtml = `<img src="${imgSrc}" style="width:100%;height:100%;object-fit:cover;" />`;
+  const rawSafeAvatar = (opts.avatarUrl ?? '').replace(/[<>&'"]/g, '');
+  const imgSrc = isWebViewSafeUri(rawSafeAvatar) ? rawSafeAvatar : (isWebViewSafeUri(opts.defaultAvatarSrc) ? opts.defaultAvatarSrc : '');
+  const fallbackPinSvg = `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#0F172A;color:#35D0BA;font-family:sans-serif;font-size:13px;font-weight:800;">${opts.initials || 'T'}</div>`;
+  const innerHtml = imgSrc
+    ? `<img src="${imgSrc}" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display=&#39;none&#39;;if(this.nextElementSibling)this.nextElementSibling.style.display=&#39;flex&#39;;" /><div style="display:none;width:100%;height:100%;align-items:center;justify-content:center;background:#0F172A;color:#35D0BA;font-family:sans-serif;font-size:13px;font-weight:800;">${opts.initials || 'T'}</div>`
+    : fallbackPinSvg;
 
   const liveDots = opts.isLive
     ? (opts.parentPins && opts.parentPins.length > 0
@@ -110,7 +113,7 @@ function buildPreviewMapHtml(opts: {
     const raysSvg = '<svg class="rays" width="22" height="16" viewBox="0 0 22 16"><line x1="5" y1="12" x2="2" y2="2" stroke="#EF4444" stroke-width="2" stroke-linecap="round"/><line x1="11" y1="12" x2="14" y2="3" stroke="#EF4444" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="14" x2="20" y2="9" stroke="#EF4444" stroke-width="2" stroke-linecap="round"/></svg>';
     const arrowSvg = '<svg class="arrow" width="26" height="16" viewBox="0 0 26 16" fill="none"><path d="M24 6 C17 11, 10 11, 3 6" stroke="#059669" stroke-width="2.2" stroke-linecap="round"/><path d="M7 3 L2 6 L6 10" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     const pinHtml = ${opts.isLive
-      ? `'<div class="pin-wrap" style="left:0;top:0;"><div class="pin-drop"><div class="pin-avatar">${innerHtml}</div></div><img class="pin-verified-tick" src="${opts.tickSrc}" /></div>'`
+      ? `'<div class="pin-wrap" style="left:0;top:0;"><div class="pin-drop"><div class="pin-avatar">${innerHtml}</div></div>${opts.tickSrc ? `<img class="pin-verified-tick" alt="" src="${opts.tickSrc}" onerror="this.style.display=&#39;none&#39;;" />` : ''}</div>'`
       : `'<div class="pin-scene"><div class="pin-wrap" style="position:absolute;"><div class="pin-drop"><div class="pin-avatar">${innerHtml}</div></div><div class="pin-dot"></div></div><div class="red-shield">' + shieldSvg + '</div>' + raysSvg + arrowSvg + '<div class="gv-pill">' + gvShield + '<span>Get Verified</span></div></div>'`};
     const icon = L.divIcon({
       className: '',

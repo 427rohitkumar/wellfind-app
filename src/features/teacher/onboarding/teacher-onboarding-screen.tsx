@@ -114,53 +114,6 @@ function StepperHeader({ step }: { step: number }) {
   );
 }
 
-const SAAS_ADDON_INR = 200;
-
-function SaasOptInToggleCard({
-  enabled,
-  onToggle,
-}: {
-  enabled: boolean;
-  onToggle: (next: boolean) => void;
-}) {
-  return (
-    <View style={styles.saasCard}>
-      <View style={styles.saasHeaderRow}>
-        <View style={styles.saasTextCol}>
-          <Text style={styles.saasTitle}>In-App SaaS Teaching Tools</Text>
-          <Text style={styles.saasSub}>
-            Tests, student progress reports, notes & fee history (+₹
-            {SAAS_ADDON_INR}
-            /mo added to parent fee)
-          </Text>
-        </View>
-      </View>
-      <View style={styles.saasChoiceRow}>
-        <Pressable
-          style={[styles.saasChoiceBtn, enabled && styles.saasChoiceActive]}
-          onPress={() => onToggle(true)}
-        >
-          <Text style={[styles.saasChoiceTitle, enabled && styles.saasChoiceTitleActive]}>
-            Enable SaaS (+₹
-            {SAAS_ADDON_INR}
-            )
-          </Text>
-          <Text style={styles.saasChoiceDesc}>More parent trust & inquiries</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.saasChoiceBtn, !enabled && styles.saasChoiceActive]}
-          onPress={() => onToggle(false)}
-        >
-          <Text style={[styles.saasChoiceTitle, !enabled && styles.saasChoiceTitleActive]}>
-            Skip (Lead-Only)
-          </Text>
-          <Text style={styles.saasChoiceDesc}>Direct call leads only (₹0 extra)</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
 export function TeacherOnboardingScreen({ onComplete }: { onComplete?: () => void } = {}) {
   const user = useAuthStore.use.user();
   const [step, setStep] = React.useState(0);
@@ -181,7 +134,6 @@ export function TeacherOnboardingScreen({ onComplete }: { onComplete?: () => voi
   const [teachingSchedule, setTeachingSchedule] = React.useState<TeachingScheduleType>('mon_sat');
   const [classSchedules, setClassSchedules] = React.useState<ClassScheduleMap>({});
   const [feeMatrix, setFeeMatrix] = React.useState<FeeMatrixMap>({});
-  const [saasOptIn, setSaasOptIn] = React.useState(false);
   const [sampleVideoUrl, setSampleVideoUrl] = React.useState('');
   const [teachingHighlight, setTeachingHighlight] = React.useState('');
   const [expectedMonthlyFee] = React.useState<string>(BUDGET_OPTIONS[0]);
@@ -239,8 +191,6 @@ export function TeacherOnboardingScreen({ onComplete }: { onComplete?: () => voi
           }
           setFeeMatrix(map);
         }
-        if (typeof profile.saasOptIn === 'boolean')
-          setSaasOptIn(profile.saasOptIn);
         if (profile.sampleVideoUrl)
           setSampleVideoUrl(profile.sampleVideoUrl);
         if (profile.teachingHighlight)
@@ -311,8 +261,6 @@ export function TeacherOnboardingScreen({ onComplete }: { onComplete?: () => voi
         expectedMonthlyFee,
         teachingSchedule,
         classFeeMatrix,
-        saasOptIn,
-        saasAddonFee: saasOptIn ? SAAS_ADDON_INR : 0,
         sampleVideoUrl: sampleVideoUrl.trim() || undefined,
         teachingHighlight: teachingHighlight.trim() || undefined,
         locality: location.locality.trim(),
@@ -554,8 +502,6 @@ export function TeacherOnboardingScreen({ onComplete }: { onComplete?: () => voi
                           setClassSchedules(prev => ({ ...prev, [cls]: sched }))}
                       />
 
-                      <SaasOptInToggleCard enabled={saasOptIn} onToggle={setSaasOptIn} />
-
                       <Text style={styles.fieldLabel}>Preferred Timing</Text>
                       <DarkChipGroup options={AVAILABILITY_OPTIONS} selected={availability} onSelect={setAvailability} />
 
@@ -784,31 +730,4 @@ const styles = StyleSheet.create({
   nextBtnDisabled: { opacity: 0.5 },
   nextBtnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nextBtnText: { color: '#0A182E', fontSize: 14, fontWeight: '800' },
-  saasCard: {
-    backgroundColor: '#132442',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#243A63',
-    padding: 12,
-    gap: 10,
-  },
-  saasHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  saasTextCol: { flex: 1, gap: 3 },
-  saasTitle: { color: '#F8FAFC', fontSize: 13.5, fontWeight: '800' },
-  saasSub: { color: '#94A3B8', fontSize: 11.5, lineHeight: 16 },
-  saasChoiceRow: { flexDirection: 'row', gap: 8 },
-  saasChoiceBtn: {
-    flex: 1,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: '#2B416D',
-    backgroundColor: '#172848',
-    paddingVertical: 9,
-    paddingHorizontal: 10,
-    gap: 2,
-  },
-  saasChoiceActive: { borderColor: '#35D0BA', backgroundColor: '#0E4C53' },
-  saasChoiceTitle: { color: '#CBD5E1', fontSize: 12, fontWeight: '800' },
-  saasChoiceTitleActive: { color: '#35D0BA' },
-  saasChoiceDesc: { color: '#94A3B8', fontSize: 10, fontWeight: '600' },
 });

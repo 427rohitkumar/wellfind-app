@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronRight, Close, Search } from '@/components/ui/icons';
 import { Screen } from '@/components/wf';
+import { useRequestBadgeStore } from '@/features/notifications/request-badge-store';
 import { client } from '@/lib/api/client';
 import { formatDistance } from '@/lib/format-distance';
 
@@ -19,6 +20,14 @@ type StageMeta = {
   hint: string;
   hintColor: string;
 };
+
+function isClassActive(item: TeacherDemoRequest): boolean {
+  if (item.bookingStatus !== 'confirmed')
+    return false;
+  if (item.agreedMonthlyFee && !item.parentFeeConfirmed)
+    return false;
+  return true;
+}
 
 function getStageMeta(item: TeacherDemoRequest): StageMeta {
   const who = item.requesterType === 'Student' ? 'student' : 'parent';
@@ -157,15 +166,20 @@ export function TeacherRequestsScreen() {
   const [query, setQuery] = React.useState('');
   const [refreshing, setRefreshing] = React.useState(false);
 
+  const syncTeacherRequests = useRequestBadgeStore(s => s.syncTeacherRequests);
+  const markTeacherRequestSeen = useRequestBadgeStore(s => s.markTeacherRequestSeen);
+
   const load = React.useCallback(async () => {
     try {
       const { data } = await client.get<{ requests: TeacherDemoRequest[] }>('/api/teachers/me/demo-requests');
-      setItems(data.requests ?? []);
+      const list = data.requests ?? [];
+      setItems(list);
+      syncTeacherRequests(list);
     }
     catch {
       setItems([]);
     }
-  }, []);
+  }, [syncTeacherRequests]);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -173,8 +187,12 @@ export function TeacherRequestsScreen() {
     }, [load]),
   );
 
+  const requestItems = React.useMemo(
+    () => items.filter(i => !isClassActive(i) && i.status !== 'declined' && i.status !== 'cancelled'),
+    [items],
+  );
   const normalizedQuery = query.trim().toLowerCase();
-  const filtered = items.filter(i => (filter === 'all' ? true : i.status === filter) && matchesQuery(i, normalizedQuery));
+  const filtered = requestItems.filter(i => (filter === 'all' ? true : i.status === filter) && matchesQuery(i, normalizedQuery));
 
   return (
     <Screen
@@ -206,14 +224,14 @@ export function TeacherRequestsScreen() {
           : null}
       </View>
 
-      <RequestFilterBar filter={filter} items={items} onSelect={setFilter} />
+      <RequestFilterBar filter={filter} items={requestItems} onSelect={setFilter} />
 
       <View style={styles.list}>
         {filtered.length === 0
           ? (
               <View style={styles.emptyBox}>
                 <Text style={styles.emptyText}>
-                  {items.length === 0 ? 'No parent demo requests yet.' : 'No matching requests found.'}
+                  {requestItems.length === 0 ? 'No pending demo requests.' : 'No matching requests found.'}
                 </Text>
               </View>
             )
@@ -221,7 +239,10 @@ export function TeacherRequestsScreen() {
               <RequestSummaryCard
                 key={item.id}
                 item={item}
-                onPress={() => router.push(`/request/${item.id}` as any)}
+                onPress={() => {
+                  markTeacherRequestSeen(item.id);
+                  router.push(`/request/${item.id}` as any);
+                }}
               />
             ))}
       </View>

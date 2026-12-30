@@ -1,6 +1,6 @@
 import { Redirect, Tabs, usePathname } from 'expo-router';
 import * as React from 'react';
-import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -10,11 +10,13 @@ import {
   House,
   Users,
 } from '@/components/ui/icons';
+import { getActiveAppMode, getUserAppRoles } from '@/features/auth/active-app-mode';
 import { useAuthStore as useAuth } from '@/features/auth/use-auth-store';
+import { useRequestBadgeStore } from '@/features/notifications/request-badge-store';
 import { fetchTeacherOnboarding } from '@/features/teacher/onboarding/api';
 import { TeacherOnboardingScreen } from '@/features/teacher/onboarding/teacher-onboarding-screen';
 import { TeacherMoreSheet } from '@/features/teacher/teacher-menu';
-import { isAdminRole, isParentStudentRole } from '@/lib/auth/utils';
+import { client } from '@/lib/api/client';
 
 function MapPinTabIcon({ color, size = 18 }: { color: string; size?: number }) {
   return (
@@ -38,9 +40,12 @@ export default function TabLayout() {
 
   if (status === 'signOut')
     return <Redirect href="/login" />;
-  if (isAdminRole(user?.role))
-    return <Redirect href="/admin" />;
-  if (isParentStudentRole(user?.role))
+  const appRoles = getUserAppRoles(user);
+  if (appRoles.length === 0)
+    return <Redirect href="/login" />;
+  if (!appRoles.includes('teacher'))
+    return <Redirect href="/parent" />;
+  if (getActiveAppMode() === 'student' && appRoles.includes('student'))
     return <Redirect href="/parent" />;
 
   return <TeacherTabs />;
@@ -81,6 +86,34 @@ function MoreTabButton({ menuOpen, onPress }: { menuOpen: boolean; onPress: () =
   );
 }
 
+function useTeacherUnseenRequestsCount(enabled: boolean) {
+  const count = useRequestBadgeStore(s => s.teacherBadgeCount);
+  const sync = useRequestBadgeStore(s => s.syncTeacherRequests);
+
+  const load = React.useCallback(async () => {
+    try {
+      const { data } = await client.get<{ requests: any[] }>('/api/teachers/me/demo-requests');
+      sync(data.requests ?? []);
+    }
+    catch {
+      // keep last known badge
+    }
+  }, [sync]);
+
+  React.useEffect(() => {
+    if (!enabled)
+      return undefined;
+    void load();
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active')
+        void load();
+    }, 45_000);
+    return () => clearInterval(timer);
+  }, [enabled, load]);
+
+  return count;
+}
+
 function TeacherTabs() {
   const user = useAuth.use.user();
   const pathname = usePathname();
@@ -90,6 +123,7 @@ function TeacherTabs() {
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [checking, setChecking] = React.useState(true);
   const [isOnboarded, setIsOnboarded] = React.useState(false);
+  const requestBadgeCount = useTeacherUnseenRequestsCount(isOnboarded);
 
   const checkOnboarding = React.useCallback(async () => {
     setChecking(true);
@@ -151,7 +185,12 @@ function TeacherTabs() {
         />
         <Tabs.Screen
           name="requests"
-          options={{ title: 'Requests', tabBarIcon: ({ color, focused }) => <AnimatedTabIcon focused={focused}><Award color={color} size={18} /></AnimatedTabIcon> }}
+          options={{
+            title: 'Requests',
+            tabBarBadge: requestBadgeCount > 0 ? (requestBadgeCount > 99 ? '99+' : requestBadgeCount) : undefined,
+            tabBarBadgeStyle: { backgroundColor: '#DC2626', color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
+            tabBarIcon: ({ color, focused }) => <AnimatedTabIcon focused={focused}><Award color={color} size={18} /></AnimatedTabIcon>,
+          }}
         />
         <Tabs.Screen
           name="map"

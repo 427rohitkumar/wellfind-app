@@ -2,7 +2,7 @@ import type { Allocation } from '../api';
 import type { TeacherDemoRequest } from '../requests-data';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as React from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -15,6 +15,7 @@ import { fetchTeacherOnboarding } from '../onboarding/api';
 
 type StudentTab = 'active' | 'left';
 type ModeFilter = 'all' | 'smart' | 'basic';
+type LeftFilter = 'all' | 'demo_dropped' | 'left_inactive';
 
 function FilterLinesIcon({ color = '#64748B', size = 18 }: { color?: string; size?: number }) {
   return (
@@ -296,20 +297,69 @@ function StudentsSearchBar({
   );
 }
 
+function LeftReasonChips({
+  value,
+  allCount,
+  demoDroppedCount,
+  leftInactiveCount,
+  onChange,
+}: {
+  value: LeftFilter;
+  allCount: number;
+  demoDroppedCount: number;
+  leftInactiveCount: number;
+  onChange: (next: LeftFilter) => void;
+}) {
+  const options: { key: LeftFilter; label: string }[] = [
+    { key: 'all', label: `All (${allCount})` },
+    { key: 'demo_dropped', label: `Demo Not Continued (${demoDroppedCount})` },
+    { key: 'left_inactive', label: `Left / Completed (${leftInactiveCount})` },
+  ];
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ marginBottom: 10 }}
+      contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 8 }}
+    >
+      {options.map((opt) => {
+        const active = value === opt.key;
+        return (
+          <Pressable
+            key={opt.key}
+            style={[styles.filterChip, active && styles.filterChipActive]}
+            onPress={() => onChange(opt.key)}
+          >
+            <Text style={[styles.filterChipText, active && styles.filterChipTextActive]} numberOfLines={1}>
+              {opt.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
 function StudentsFilterModal({
   visible,
+  tab,
+  leftFilter,
   modeFilter,
   classFilter,
   classOptions,
+  onChangeLeftFilter,
   onChangeMode,
   onChangeClass,
   onReset,
   onClose,
 }: {
   visible: boolean;
+  tab: StudentTab;
+  leftFilter: LeftFilter;
   modeFilter: ModeFilter;
   classFilter: string;
   classOptions: string[];
+  onChangeLeftFilter: (next: LeftFilter) => void;
   onChangeMode: (next: ModeFilter) => void;
   onChangeClass: (next: string) => void;
   onReset: () => void;
@@ -319,6 +369,11 @@ function StudentsFilterModal({
     { label: 'All', value: 'all' },
     { label: 'Smart Tracking', value: 'smart' },
     { label: 'Basic', value: 'basic' },
+  ];
+  const leftOptions: { label: string; value: LeftFilter }[] = [
+    { label: 'All', value: 'all' },
+    { label: 'Demo Not Continued', value: 'demo_dropped' },
+    { label: 'Left / Completed', value: 'left_inactive' },
   ];
 
   return (
@@ -331,6 +386,30 @@ function StudentsFilterModal({
               <Close color="#64748B" size={18} />
             </Pressable>
           </View>
+
+          {tab === 'left'
+            ? (
+                <>
+                  <Text style={styles.filterGroupLabel}>Inactive Reason</Text>
+                  <View style={styles.filterChipRow}>
+                    {leftOptions.map((opt) => {
+                      const selected = leftFilter === opt.value;
+                      return (
+                        <Pressable
+                          key={opt.value}
+                          style={[styles.filterChip, selected && styles.filterChipActive]}
+                          onPress={() => onChangeLeftFilter(opt.value)}
+                        >
+                          <Text style={[styles.filterChipText, selected && styles.filterChipTextActive]}>
+                            {opt.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>
+              )
+            : null}
 
           <Text style={styles.filterGroupLabel}>Tracking Mode</Text>
           <View style={styles.filterChipRow}>
@@ -394,21 +473,29 @@ function matchesSearch(parts: (string | undefined)[], normalizedQuery: string) {
   return parts.filter(Boolean).join(' ').toLowerCase().includes(normalizedQuery);
 }
 
+function isDemoDroppedM2(item: TeacherDemoRequest): boolean {
+  return (item.status === 'declined' || item.status === 'cancelled') && item.bookingStatus !== 'confirmed';
+}
+
 function useFilteredStudents({
   tab,
+  leftFilter,
   query,
   modeFilter,
   classFilter,
   saasEnabled,
   model2Students,
+  model2Left,
   allocations,
 }: {
   tab: StudentTab;
+  leftFilter: LeftFilter;
   query: string;
   modeFilter: ModeFilter;
   classFilter: string;
   saasEnabled?: boolean;
   model2Students: TeacherDemoRequest[];
+  model2Left: TeacherDemoRequest[];
   allocations: Allocation[];
 }) {
   const activeAllocations = React.useMemo(() => allocations.filter(a => a.status === 'accepted' || a.status === 'active'), [allocations]);
@@ -420,9 +507,13 @@ function useFilteredStudents({
   const classOptions = React.useMemo(() => {
     const classes = new Set<string>();
     model2Students.forEach(m2 => m2.requirement?.studentClass && classes.add(m2.requirement.studentClass.trim()));
+    model2Left.forEach(m2 => m2.requirement?.studentClass && classes.add(m2.requirement.studentClass.trim()));
     allocations.forEach(a => a.student?.studentClass && classes.add(a.student.studentClass.trim()));
     return ['all', ...Array.from(classes).sort()];
-  }, [allocations, model2Students]);
+  }, [allocations, model2Students, model2Left]);
+
+  const demoDroppedM2 = model2Left.filter(isDemoDroppedM2);
+  const completedOrLeftM2 = model2Left.filter(i => !isDemoDroppedM2(i));
 
   const visibleModel2 = tab === 'active'
     ? model2Students.filter((item) => {
@@ -436,9 +527,21 @@ function useFilteredStudents({
           normalizedQuery,
         );
       })
-    : [];
+    : (leftFilter === 'demo_dropped' ? demoDroppedM2 : leftFilter === 'left_inactive' ? completedOrLeftM2 : model2Left).filter((item) => {
+        const isSmart = item.trackingMode ? item.trackingMode === 'smart' : Boolean(item.smartTrackingEnabled);
+        if (!matchesMode(isSmart))
+          return false;
+        if (classFilter !== 'all' && (item.requirement?.studentClass ?? '').trim() !== classFilter)
+          return false;
+        return matchesSearch(
+          [item.requirement?.name, item.requirement?.locality, item.requirement?.studentClass, item.requirement?.board, item.subjects],
+          normalizedQuery,
+        );
+      });
 
   const visibleAllocations = (tab === 'active' ? activeAllocations : leftAllocations).filter((a) => {
+    if (tab === 'left' && leftFilter === 'demo_dropped')
+      return false;
     if (!matchesMode(Boolean(saasEnabled)))
       return false;
     if (classFilter !== 'all' && (a.student?.studentClass ?? '').trim() !== classFilter)
@@ -457,11 +560,13 @@ function useFilteredStudents({
     activeCount: activeAllocations.length + model2Students.length,
     smartCount: smartM2Count + smartM1Count,
     baseCount: baseM2Count + baseM1Count,
-    leftCount: leftAllocations.length,
+    leftCount: leftAllocations.length + model2Left.length,
+    demoDroppedCount: demoDroppedM2.length,
+    leftInactiveCount: leftAllocations.length + completedOrLeftM2.length,
     classOptions,
     visibleModel2,
     visibleAllocations,
-    isFiltered: normalizedQuery.length > 0 || modeFilter !== 'all' || classFilter !== 'all',
+    isFiltered: normalizedQuery.length > 0 || modeFilter !== 'all' || classFilter !== 'all' || (tab === 'left' && leftFilter !== 'all'),
   };
 }
 
@@ -471,21 +576,26 @@ export function TasksScreen() {
   const router = useRouter();
   const q = useMyAllocations();
   const [tab, setTab] = React.useState<StudentTab>('active');
+  const [leftFilter, setLeftFilter] = React.useState<LeftFilter>('all');
   const [query, setQuery] = React.useState('');
   const [modeFilter, setModeFilter] = React.useState<ModeFilter>('all');
   const [classFilter, setClassFilter] = React.useState<string>('all');
   const [filterOpen, setFilterOpen] = React.useState(false);
   const [saasEnabled, setSaasEnabled] = React.useState<boolean | undefined>(undefined);
   const [model2Students, setModel2Students] = React.useState<TeacherDemoRequest[]>([]);
+  const [model2Left, setModel2Left] = React.useState<TeacherDemoRequest[]>([]);
   const [m2Loading, setM2Loading] = React.useState(true);
 
   const loadModel2 = React.useCallback(async () => {
     try {
       const { data } = await client.get<{ requests: TeacherDemoRequest[] }>('/api/teachers/me/demo-requests');
-      setModel2Students((data.requests ?? []).filter(r => r.bookingStatus === 'confirmed'));
+      const all = data.requests ?? [];
+      setModel2Students(all.filter(r => r.bookingStatus === 'confirmed' && r.status !== 'declined' && r.status !== 'cancelled'));
+      setModel2Left(all.filter(r => r.status === 'declined' || r.status === 'cancelled'));
     }
     catch {
       setModel2Students([]);
+      setModel2Left([]);
     }
     finally {
       setM2Loading(false);
@@ -503,12 +613,12 @@ export function TasksScreen() {
   );
 
   const allocations = React.useMemo(() => q.data?.docs ?? [], [q.data?.docs]);
-  const data = useFilteredStudents({ tab, query, modeFilter, classFilter, saasEnabled, model2Students, allocations });
+  const data = useFilteredStudents({ tab, leftFilter, query, modeFilter, classFilter, saasEnabled, model2Students, model2Left, allocations });
   const isEmpty = data.visibleAllocations.length === 0 && data.visibleModel2.length === 0;
   const emptyTitle = isEmpty && data.isFiltered ? 'No matching students' : (tab === 'active' ? 'No active students' : 'No left or inactive students');
   const emptyMessage = isEmpty && data.isFiltered
     ? 'Try changing your search or clearing filters.'
-    : (tab === 'active' ? 'Confirmed students appear here automatically.' : 'Completed, rejected, or inactive students will show up here.');
+    : (tab === 'active' ? 'Confirmed students appear here automatically.' : 'Completed, rejected, or demo-dropped students will show up here.');
 
   return (
     <Screen
@@ -523,7 +633,18 @@ export function TasksScreen() {
     >
       <StudentsStatsRow activeCount={data.activeCount} smartCount={data.smartCount} baseCount={data.baseCount} />
       <StudentsSegmentTabs tab={tab} activeCount={data.activeCount} leftCount={data.leftCount} onChange={setTab} />
-      <StudentsSearchBar query={query} hasActiveFilter={modeFilter !== 'all' || classFilter !== 'all'} onChangeQuery={setQuery} onOpenFilter={() => setFilterOpen(true)} />
+      <StudentsSearchBar query={query} hasActiveFilter={modeFilter !== 'all' || classFilter !== 'all' || (tab === 'left' && leftFilter !== 'all')} onChangeQuery={setQuery} onOpenFilter={() => setFilterOpen(true)} />
+      {tab === 'left'
+        ? (
+            <LeftReasonChips
+              value={leftFilter}
+              allCount={data.leftCount}
+              demoDroppedCount={data.demoDroppedCount}
+              leftInactiveCount={data.leftInactiveCount}
+              onChange={setLeftFilter}
+            />
+          )
+        : null}
       <QueryState
         isLoading={q.isLoading && m2Loading}
         error={data.visibleModel2.length === 0 && q.isError ? getErrorMessage(q.error) : null}
@@ -536,7 +657,12 @@ export function TasksScreen() {
         emptyMessage={emptyMessage}
       >
         {data.visibleModel2.map(item => (
-          <ConfirmedModel2StudentCard key={`m2-${item.id}`} item={item} saasEnabled={saasEnabled} onPress={() => router.push(`/(app)/tracking/${item.id}` as any)} />
+          <ConfirmedModel2StudentCard
+            key={`m2-${item.id}`}
+            item={item}
+            saasEnabled={saasEnabled}
+            onPress={() => router.push((tab === 'active' ? `/(app)/tracking/${item.id}` : `/request/${item.id}`) as any)}
+          />
         ))}
         {data.visibleAllocations.map(a => (
           <AllocationCard key={`m1-${a.id}`} item={a} saasEnabled={saasEnabled} onPress={() => router.push(`/teacher-student/${a.id}` as any)} onQuickAction={() => router.push(`/teacher-student/${a.id}` as any)} />
@@ -544,12 +670,16 @@ export function TasksScreen() {
       </QueryState>
       <StudentsFilterModal
         visible={filterOpen}
+        tab={tab}
+        leftFilter={leftFilter}
         modeFilter={modeFilter}
         classFilter={classFilter}
         classOptions={data.classOptions}
+        onChangeLeftFilter={setLeftFilter}
         onChangeMode={setModeFilter}
         onChangeClass={setClassFilter}
         onReset={() => {
+          setLeftFilter('all');
           setModeFilter('all');
           setClassFilter('all');
         }}

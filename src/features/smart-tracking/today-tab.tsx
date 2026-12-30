@@ -6,10 +6,12 @@ import { Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, Text
 import { showMessage } from 'react-native-flash-message';
 import Svg, { Path, Rect } from 'react-native-svg';
 
+import { NavigateMapsIconButton } from '@/components/wf/google-maps-nav';
 import { CHANNEL_ID } from '@/features/notifications/push';
 import { getErrorMessage } from '@/lib/api/client';
-import { checkInSession, checkOutSession, createScheduleRequest, updateSessionHomework } from './api';
+import { checkInSession, checkOutSession, createScheduleRequest, sendDelayAlert, updateSessionHomework } from './api';
 import { ClassTimingModal, formatMinutesLabel, parseClassSlot } from './class-timing-modal';
+import { buildSessionSpeechText, ListenButton } from './listen-button';
 import { MonthlyScheduleCalendarModal } from './monthly-schedule-calendar';
 
 const FOCUS_OPTIONS: Array<{ key: 'high' | 'medium' | 'needs_attention'; label: string; color: string; bg: string }> = [
@@ -42,6 +44,39 @@ function PencilIcon({ color = '#0F766E', size = 13 }: { color?: string; size?: n
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
       <Path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
       <Path d="m15 5 4 4" />
+    </Svg>
+  );
+}
+
+type SpeechRecognitionLike = {
+  ExpoSpeechRecognitionModule?: {
+    requestPermissionsAsync: () => Promise<{ granted: boolean }>;
+    start: (opts: { lang: string; interimResults?: boolean; continuous?: boolean }) => void;
+    stop: () => void;
+    abort: () => void;
+    addListener: (event: string, cb: (ev: any) => void) => { remove: () => void };
+  };
+};
+
+function loadSpeechRecognition(): SpeechRecognitionLike['ExpoSpeechRecognitionModule'] | null {
+  try {
+    // Lazy require so older dev builds without the rebuilt native module never crash on mount.
+
+    const mod = require('expo-speech-recognition') as SpeechRecognitionLike;
+    return mod?.ExpoSpeechRecognitionModule ?? null;
+  }
+  catch {
+    return null;
+  }
+}
+
+function MicIcon({ color = '#338A84', size = 17 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Rect x="9" y="2" width="6" height="12" rx="3" />
+      <Path d="M5 10a7 7 0 0 0 14 0" />
+      <Path d="M12 17v5" />
+      <Path d="M8 22h8" />
     </Svg>
   );
 }
@@ -523,6 +558,7 @@ export function TodayTab({
   const [logOpen, setLogOpen] = React.useState(false);
   const [timingOpen, setTimingOpen] = React.useState(false);
   const [selectedDay, setSelectedDay] = React.useState<TimetableDayItem | null>(null);
+  const [overviewSession, setOverviewSession] = React.useState<DailySessionItem | null>(null);
   const [monthOpen, setMonthOpen] = React.useState(false);
   const [showAllLogs, setShowAllLogs] = React.useState(false);
   const [topic, setTopic] = React.useState('');
@@ -531,6 +567,83 @@ export function TodayTab({
   const [remarks, setRemarks] = React.useState('');
   const [attachTitle, setAttachTitle] = React.useState('');
   const [attachUrl, setAttachUrl] = React.useState('');
+  const [sttListening, setSttListening] = React.useState(false);
+  const [sttLang, setSttLang] = React.useState<'en-IN' | 'hi-IN'>('en-IN');
+  const [sttError, setSttError] = React.useState<string | null>(null);
+  const sttBaseTextRef = React.useRef('');
+
+  React.useEffect(() => {
+    const mod = loadSpeechRecognition();
+    if (!mod)
+      return;
+    const onResult = mod.addListener('result', (event: any) => {
+      const transcript: string = event?.results?.[0]?.transcript ?? '';
+      if (!transcript)
+        return;
+      const base = sttBaseTextRef.current;
+      const combined = base ? `${base} ${transcript}` : transcript;
+      setTopic(combined);
+      if (event?.isFinal)
+        sttBaseTextRef.current = combined;
+    });
+    const onEnd = mod.addListener('end', () => {
+      setSttListening(false);
+    });
+    const onError = mod.addListener('error', (event: any) => {
+      setSttListening(false);
+      if (event?.error && event.error !== 'aborted' && event.error !== 'no-speech')
+        setSttError('Could not hear clearly. Please try again.');
+    });
+    return () => {
+      onResult.remove();
+      onEnd.remove();
+      onError.remove();
+    };
+  }, []);
+
+  const stopDictation = React.useCallback(() => {
+    const mod = loadSpeechRecognition();
+    try {
+      mod?.stop();
+    }
+    catch {
+      // ignore if already stopped
+    }
+    setSttListening(false);
+  }, []);
+
+  const toggleDictation = async () => {
+    setSttError(null);
+    if (sttListening) {
+      stopDictation();
+      return;
+    }
+    const mod = loadSpeechRecognition();
+    if (!mod) {
+      setSttError('Voice dictation requires a rebuilt Android dev/EAS build.');
+      showMessage({ message: 'Rebuild the Android app to enable mic dictation.', type: 'warning' });
+      return;
+    }
+    try {
+      const perm = await mod.requestPermissionsAsync();
+      if (!perm?.granted) {
+        setSttError('Microphone permission denied. Enable it in Settings to dictate.');
+        return;
+      }
+      sttBaseTextRef.current = topic.trim();
+      setSttListening(true);
+      mod.start({ lang: sttLang, interimResults: true, continuous: true });
+    }
+    catch {
+      setSttListening(false);
+      setSttError('Unable to start microphone right now.');
+    }
+  };
+  const [delayBusy, setDelayBusy] = React.useState<number | null>(null);
+  const [delaySent, setDelaySent] = React.useState<number | null>(null);
+  const [pendingDelayMin, setPendingDelayMin] = React.useState<10 | 15 | 20 | null>(null);
+  const [confirmPunchInOpen, setConfirmPunchInOpen] = React.useState(false);
+  const isCompletedToday = data.todaySession?.status === 'completed';
 
   const handleStartClass = async () => {
     setBusy(true);
@@ -574,6 +687,8 @@ export function TodayTab({
         attachments,
       });
       showMessage({ message: res.message, type: 'success' });
+      stopDictation();
+      setSttError(null);
       setLogOpen(false);
       setTopic('');
       setHomework('');
@@ -588,6 +703,35 @@ export function TodayTab({
     finally {
       setBusy(false);
     }
+  };
+
+  const handleDelayAlert = async (minutes: 10 | 15 | 20) => {
+    setDelayBusy(minutes);
+    try {
+      const res = await sendDelayAlert(data.tuition.id, minutes);
+      setDelaySent(minutes);
+      showMessage({ message: res.message || `Sent +${minutes}m delay alert.`, type: 'success' });
+    }
+    catch (err) {
+      showMessage({ message: getErrorMessage(err), type: 'danger' });
+    }
+    finally {
+      setDelayBusy(null);
+    }
+  };
+
+  const confirmDelayAlert = (minutes: 10 | 15 | 20) => {
+    setPendingDelayMin(minutes);
+  };
+
+  const handlePickDay = (day: TimetableDayItem) => {
+    const daySessions = data.sessions.filter(s => s.sessionDate === day.dateKey);
+    const matched = daySessions.find(s => s.status === 'completed') ?? (day.status === 'completed' ? daySessions[0] : undefined);
+    if (matched) {
+      setOverviewSession(matched);
+      return;
+    }
+    setSelectedDay(day);
   };
 
   const handleToggleHomework = async (session: DailySessionItem) => {
@@ -628,11 +772,21 @@ export function TodayTab({
             </Text>
             <Text style={styles.attendanceSub}>Daily Class Attendance</Text>
           </View>
-          <View style={[styles.badge, active ? styles.badgeLive : data.todaySession?.status === 'completed' ? styles.badgeDone : styles.badgeIdle]}>
-            <View style={[styles.statusDot, { backgroundColor: active ? '#DC2626' : data.todaySession?.status === 'completed' ? '#16A34A' : '#94A3B8' }]} />
-            <Text style={[styles.badgeText, active ? styles.textLive : data.todaySession?.status === 'completed' ? styles.textDone : styles.textIdle]}>
-              {active ? (active.isLate ? `PUNCHED IN · +${active.lateMinutes}m` : 'PUNCHED IN') : (data.todaySession?.status === 'completed' ? 'COMPLETED' : 'NOT PUNCHED')}
-            </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={[styles.badge, active ? styles.badgeLive : data.todaySession?.status === 'completed' ? styles.badgeDone : styles.badgeIdle]}>
+              <View style={[styles.statusDot, { backgroundColor: active ? '#DC2626' : data.todaySession?.status === 'completed' ? '#16A34A' : '#94A3B8' }]} />
+              <Text style={[styles.badgeText, active ? styles.textLive : data.todaySession?.status === 'completed' ? styles.textDone : styles.textIdle]}>
+                {active ? (active.isLate ? `PUNCHED IN · +${active.lateMinutes}m` : 'PUNCHED IN') : (data.todaySession?.status === 'completed' ? 'COMPLETED' : 'NOT PUNCHED')}
+              </Text>
+            </View>
+            {isTeacher && data.tuition.studentCoords
+              ? (
+                  <NavigateMapsIconButton
+                    origin={data.tuition.teacherCoords}
+                    destination={data.tuition.studentCoords}
+                  />
+                )
+              : null}
           </View>
         </View>
 
@@ -697,36 +851,62 @@ export function TodayTab({
             )
           : isTeacher
             ? (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.startBtn,
-                    isBeforePunchWindow && styles.startBtnLocked,
-                    busy && { opacity: 0.6 },
-                    pressed && !isBeforePunchWindow && { opacity: 0.92 },
-                  ]}
-                  disabled={busy || isBeforePunchWindow}
-                  onPress={() => void handleStartClass()}
-                >
-                  <View style={styles.startBtnIconWrap}>
-                    <PunchInIcon color={isBeforePunchWindow ? '#64748B' : '#FFFFFF'} size={18} />
-                  </View>
-                  <View style={styles.startBtnTextWrap}>
-                    <Text style={[styles.startBtnText, isBeforePunchWindow && styles.startBtnTextLocked]}>
-                      {busy
-                        ? 'Punching In...'
-                        : isBeforePunchWindow
-                          ? `Punch In Locked · Opens ${formatMinutesLabel(punchUnlockMin)}`
-                          : 'Punch In · Start Class'}
-                    </Text>
-                    <Text style={[styles.startBtnSub, isBeforePunchWindow && styles.startBtnSubLocked]}>
-                      {isBeforePunchWindow
-                        ? `Unlocks ${punchWindowLead} min before class to avoid accidental punch-in`
-                        : data.todaySession?.status === 'completed'
-                          ? 'Tap to start another session today'
-                          : 'Marks attendance & starts class timer'}
-                    </Text>
-                  </View>
-                </Pressable>
+                <>
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.startBtn,
+                      isBeforePunchWindow && styles.startBtnLocked,
+                      isCompletedToday && styles.startBtnCompleted,
+                      busy && { opacity: 0.6 },
+                      pressed && !isBeforePunchWindow && !isCompletedToday && { opacity: 0.92 },
+                    ]}
+                    disabled={busy || isBeforePunchWindow || isCompletedToday}
+                    onPress={() => setConfirmPunchInOpen(true)}
+                  >
+                    <View style={styles.startBtnIconWrap}>
+                      <PunchInIcon color={isCompletedToday ? '#15803D' : isBeforePunchWindow ? '#64748B' : '#FFFFFF'} size={18} />
+                    </View>
+                    <View style={styles.startBtnTextWrap}>
+                      <Text style={[styles.startBtnText, isBeforePunchWindow && styles.startBtnTextLocked, isCompletedToday && styles.startBtnTextCompleted]}>
+                        {busy
+                          ? 'Punching In...'
+                          : isCompletedToday
+                            ? 'Today\'s Class Completed ✓'
+                            : isBeforePunchWindow
+                              ? `Punch In Locked · Opens ${formatMinutesLabel(punchUnlockMin)}`
+                              : 'Punch In · Start Class'}
+                      </Text>
+                      <Text style={[styles.startBtnSub, isBeforePunchWindow && styles.startBtnSubLocked, isCompletedToday && styles.startBtnSubCompleted]}>
+                        {isCompletedToday
+                          ? 'Attendance & summary saved for today'
+                          : isBeforePunchWindow
+                            ? `Unlocks ${punchWindowLead} min before class to avoid accidental punch-in`
+                            : 'Marks attendance & starts class timer'}
+                      </Text>
+                    </View>
+                  </Pressable>
+                  {!isCompletedToday
+                    ? (
+                        <View style={styles.delayRow}>
+                          <Text style={styles.delayLabel}>{delaySent ? `Alert sent · +${delaySent}m` : 'Running late?'}</Text>
+                          <View style={styles.delayChips}>
+                            {([10, 15, 20] as const).map(m => (
+                              <Pressable
+                                key={m}
+                                style={[styles.delayChip, delaySent === m && styles.delayChipActive, delayBusy !== null && { opacity: 0.6 }]}
+                                disabled={delayBusy !== null}
+                                onPress={() => confirmDelayAlert(m)}
+                              >
+                                <Text style={[styles.delayChipText, delaySent === m && styles.delayChipTextActive]}>
+                                  {delayBusy === m ? '...' : delaySent === m ? `+${m}m ✓` : `+${m}m`}
+                                </Text>
+                              </Pressable>
+                            ))}
+                          </View>
+                        </View>
+                      )
+                    : null}
+                </>
               )
             : (
                 <Text style={styles.parentNote}>
@@ -766,7 +946,7 @@ export function TodayTab({
             return (
               <Pressable
                 key={d.dateKey}
-                onPress={() => setSelectedDay(d)}
+                onPress={() => handlePickDay(d)}
                 style={({ pressed }) => [
                   styles.dayChip,
                   d.isToday && styles.dayChipToday,
@@ -836,28 +1016,36 @@ export function TodayTab({
         </View>
       </View>
 
-      {/* Clean Recent Logs (latest 3 by default, expandable) */}
+      {/* Clean Last Class Overview (tap any completed day in calendar for full notes) */}
       <View style={styles.card}>
         <View style={styles.rowBetween}>
-          <Text style={styles.cardTitle}>Recent Logs</Text>
-          {data.sessions.length > 3
+          <Text style={styles.cardTitle}>{showAllLogs ? 'All Class Overviews' : 'Last Class Overview'}</Text>
+          {data.sessions.length > 1
             ? (
                 <Pressable onPress={() => setShowAllLogs(v => !v)}>
-                  <Text style={styles.viewAllLink}>{showAllLogs ? 'Show less' : `View all (${data.sessions.length})`}</Text>
+                  <Text style={styles.viewAllLink}>{showAllLogs ? 'Show latest' : `History (${data.sessions.length})`}</Text>
                 </Pressable>
               )
             : null}
         </View>
         {data.sessions.length === 0
-          ? <Text style={styles.emptyText}>No classes logged yet. Tap Start Class to begin.</Text>
-          : (showAllLogs ? data.sessions : data.sessions.slice(0, 3)).map((s) => {
+          ? <Text style={styles.emptyText}>No classes completed yet. Tap a completed day in the calendar to view class notes.</Text>
+          : (showAllLogs ? data.sessions : data.sessions.slice(0, 1)).map((s) => {
               const focusMeta = FOCUS_OPTIONS.find(f => f.key === s.focusLevel);
+              const durationText = s.durationMinutes ? ` · ${s.durationMinutes} min` : '';
               return (
-                <View key={s.id} style={styles.sessionRow}>
+                <Pressable
+                  key={s.id}
+                  style={({ pressed }) => [styles.overviewCard, pressed && { opacity: 0.85 }]}
+                  onPress={() => setOverviewSession(s)}
+                >
                   <View style={styles.rowBetween}>
-                    <Text style={styles.sessionDate}>
-                      {`${s.sessionDate} · ${fmtTime(s.checkInAt)}${s.checkOutAt ? `–${fmtTime(s.checkOutAt)}` : ' · Not ended'}`}
-                    </Text>
+                    <View style={{ flex: 1, gap: 1 }}>
+                      <Text style={styles.overviewDate}>{fmtNiceDate(s.sessionDate)}</Text>
+                      <Text style={styles.overviewTime}>
+                        {`${fmtTime(s.checkInAt)}${s.checkOutAt ? ` – ${fmtTime(s.checkOutAt)}` : ' · In progress'}${durationText}`}
+                      </Text>
+                    </View>
                     {focusMeta
                       ? (
                           <View style={[styles.pill, { backgroundColor: focusMeta.bg }]}>
@@ -868,57 +1056,273 @@ export function TodayTab({
                   </View>
                   {s.topicCovered
                     ? (
-                        <Text style={styles.sessionTopic}>
-                          Topic:
+                        <Text style={styles.overviewSummary} numberOfLines={showAllLogs ? 2 : 3}>
                           {s.topicCovered}
                         </Text>
                       )
-                    : null}
-                  {s.homeworkAssigned
-                    ? (
-                        <View style={styles.hwRow}>
-                          <Text style={[styles.sessionHw, s.homeworkDone && { textDecorationLine: 'line-through', color: '#94A3B8' }]}>
-                            HW:
-                            {' '}
-                            {s.homeworkAssigned}
-                          </Text>
-                          <Pressable
-                            style={[styles.hwBtn, s.homeworkDone && styles.hwBtnDone]}
-                            onPress={() => void handleToggleHomework(s)}
-                          >
-                            <Text style={[styles.hwBtnText, s.homeworkDone && { color: '#15803D' }]}>
-                              {s.homeworkDone ? 'Done ✓' : 'Pending'}
-                            </Text>
-                          </Pressable>
-                        </View>
-                      )
-                    : null}
-                  {Array.isArray(s.attachments) && s.attachments.length > 0
-                    ? (
-                        <View style={styles.attachRow}>
-                          {s.attachments.map((att, idx) => (
-                            <Pressable key={`${s.id}-${idx}`} style={styles.attachChip} onPress={() => att.url && void Linking.openURL(att.url)}>
-                              <Text style={styles.attachText}>
-                                📎
-                                {att.title}
-                              </Text>
-                            </Pressable>
-                          ))}
-                        </View>
-                      )
-                    : null}
-                </View>
+                    : (
+                        <Text style={styles.overviewEmptyNote}>No class notes added yet.</Text>
+                      )}
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.overviewTapHint}>Tap to view full class overview ›</Text>
+                    <ListenButton text={buildSessionSpeechText(s)} compact />
+                  </View>
+                </Pressable>
               );
             })}
       </View>
 
+      {/* Class Overview Modal (opened from completed calendar day or Last Class Overview card) */}
+      <Modal
+        visible={overviewSession !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setOverviewSession(null)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setOverviewSession(null)}>
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            {overviewSession
+              ? (() => {
+                  const focusMeta = FOCUS_OPTIONS.find(f => f.key === overviewSession.focusLevel);
+                  const isDone = overviewSession.status === 'completed';
+                  return (
+                    <>
+                      <View style={styles.rowBetween}>
+                        <View style={{ gap: 2 }}>
+                          <Text style={styles.modalTitle}>{fmtNiceDate(overviewSession.sessionDate)}</Text>
+                          <Text style={styles.overviewTime}>
+                            {`${fmtTime(overviewSession.checkInAt)}${overviewSession.checkOutAt ? ` – ${fmtTime(overviewSession.checkOutAt)}` : ' · In progress'}${overviewSession.durationMinutes ? ` · ${overviewSession.durationMinutes} min` : ''}`}
+                          </Text>
+                        </View>
+                        <View style={[styles.ovStatusBadge, isDone && styles.ovStatusBadgeDone]}>
+                          <Text style={[styles.ovStatusText, isDone && { color: '#15803D' }]}>
+                            {isDone ? 'Completed ✓' : 'Live'}
+                          </Text>
+                        </View>
+                      </View>
+
+                      {focusMeta
+                        ? (
+                            <View style={styles.ovMetaRow}>
+                              <Text style={styles.ovMetaLabel}>Student Focus</Text>
+                              <View style={[styles.pill, { backgroundColor: focusMeta.bg }]}>
+                                <Text style={[styles.pillText, { color: focusMeta.color }]}>{focusMeta.label}</Text>
+                              </View>
+                            </View>
+                          )
+                        : null}
+
+                      <View style={styles.ovNotesBox}>
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.ovMetaLabel}>Class Summary</Text>
+                          <ListenButton text={buildSessionSpeechText(overviewSession)} compact />
+                        </View>
+                        <Text style={styles.ovNotesText}>
+                          {overviewSession.topicCovered?.trim() || 'No summary notes recorded for this class.'}
+                        </Text>
+                      </View>
+
+                      {overviewSession.teacherRemarks?.trim()
+                        ? (
+                            <View style={styles.ovNotesBox}>
+                              <Text style={styles.ovMetaLabel}>Remarks</Text>
+                              <Text style={styles.ovNotesText}>{overviewSession.teacherRemarks.trim()}</Text>
+                            </View>
+                          )
+                        : null}
+
+                      {overviewSession.homeworkAssigned?.trim()
+                        ? (
+                            <View style={styles.hwRow}>
+                              <Text style={[styles.sessionHw, overviewSession.homeworkDone && { textDecorationLine: 'line-through', color: '#94A3B8' }]}>
+                                {`Homework: ${overviewSession.homeworkAssigned}`}
+                              </Text>
+                              <Pressable
+                                style={[styles.hwBtn, overviewSession.homeworkDone && styles.hwBtnDone]}
+                                onPress={() => void handleToggleHomework(overviewSession)}
+                              >
+                                <Text style={[styles.hwBtnText, overviewSession.homeworkDone && { color: '#15803D' }]}>
+                                  {overviewSession.homeworkDone ? 'Done ✓' : 'Pending'}
+                                </Text>
+                              </Pressable>
+                            </View>
+                          )
+                        : null}
+
+                      {Array.isArray(overviewSession.attachments) && overviewSession.attachments.length > 0
+                        ? (
+                            <View style={styles.attachRow}>
+                              {overviewSession.attachments.map((att, idx) => (
+                                <Pressable key={`${overviewSession.id}-${idx}`} style={styles.attachChip} onPress={() => att.url && void Linking.openURL(att.url)}>
+                                  <Text style={styles.attachText}>
+                                    📎
+                                    {att.title}
+                                  </Text>
+                                </Pressable>
+                              ))}
+                            </View>
+                          )
+                        : null}
+
+                      <Pressable style={styles.ovCloseBtn} onPress={() => setOverviewSession(null)}>
+                        <Text style={styles.ovCloseText}>Close</Text>
+                      </Pressable>
+                    </>
+                  );
+                })()
+              : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Custom Themed Punch-In Confirmation Modal */}
+      <Modal
+        visible={confirmPunchInOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfirmPunchInOpen(false)}
+      >
+        <Pressable style={styles.delayModalBackdrop} onPress={() => setConfirmPunchInOpen(false)}>
+          <Pressable style={styles.delayModalCard} onPress={() => {}}>
+            <View style={styles.delayModalBadge}>
+              <Text style={styles.delayModalBadgeText}>Punch In</Text>
+            </View>
+            <Text style={styles.delayModalTitle}>Start Today&apos;s Class?</Text>
+            <Text style={styles.delayModalBody}>
+              {`Mark attendance for ${data.tuition.studentName || 'this student'} and start the class timer now?`}
+            </Text>
+            <View style={styles.delayModalActions}>
+              <Pressable
+                style={({ pressed }) => [styles.delayModalCancelBtn, pressed && { opacity: 0.8 }]}
+                onPress={() => setConfirmPunchInOpen(false)}
+              >
+                <Text style={styles.delayModalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={({ pressed }) => [styles.delayModalConfirmBtn, (pressed || busy) && { opacity: 0.85 }]}
+                disabled={busy}
+                onPress={() => {
+                  setConfirmPunchInOpen(false);
+                  void handleStartClass();
+                }}
+              >
+                <Text style={styles.delayModalConfirmText}>{busy ? 'Starting...' : 'Start Class'}</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Custom Themed Running Late Confirmation Modal */}
+      <Modal
+        visible={pendingDelayMin !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPendingDelayMin(null)}
+      >
+        <Pressable style={styles.delayModalBackdrop} onPress={() => setPendingDelayMin(null)}>
+          <Pressable style={styles.delayModalCard} onPress={() => {}}>
+            <View style={styles.delayModalBadge}>
+              <Text style={styles.delayModalBadgeText}>{`+${pendingDelayMin ?? 10}m`}</Text>
+            </View>
+            <Text style={styles.delayModalTitle}>Send Running Late Alert?</Text>
+            <Text style={styles.delayModalBody}>
+              {`Notify ${data.tuition.studentName || 'Parent/Student'} that you are running ${pendingDelayMin ?? 10} minutes late for today's class?`}
+            </Text>
+            <View style={styles.delayModalActions}>
+              <Pressable
+                style={({ pressed }) => [styles.delayModalCancelBtn, pressed && { opacity: 0.8 }]}
+                onPress={() => setPendingDelayMin(null)}
+              >
+                <Text style={styles.delayModalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={({ pressed }) => [styles.delayModalConfirmBtn, (pressed || delayBusy !== null) && { opacity: 0.85 }]}
+                disabled={delayBusy !== null}
+                onPress={() => {
+                  const mins = pendingDelayMin;
+                  setPendingDelayMin(null);
+                  if (mins)
+                    void handleDelayAlert(mins);
+                }}
+              >
+                <Text style={styles.delayModalConfirmText}>{`Send +${pendingDelayMin ?? 10}m`}</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {/* Post-Class 30-sec Log Modal */}
-      <Modal visible={logOpen} transparent animationType="slide" onRequestClose={() => setLogOpen(false)}>
+      <Modal
+        visible={logOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          stopDictation();
+          setSttError(null);
+          setLogOpen(false);
+        }}
+      >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>End Class & Daily Log</Text>
-            <TextInput style={styles.input} placeholder="Topic covered (e.g. Quadratic Equations)" value={topic} onChangeText={setTopic} />
-            <TextInput style={[styles.input, { height: 64 }]} multiline placeholder="Homework assigned" value={homework} onChangeText={setHomework} />
+            <View style={styles.rowBetween}>
+              <Text style={styles.modalTitle}>End Class & Daily Log</Text>
+              <View style={styles.langToggleRow}>
+                {([
+                  { key: 'en-IN', label: 'EN' },
+                  { key: 'hi-IN', label: 'हिंदी' },
+                ] as const).map(opt => (
+                  <Pressable
+                    key={opt.key}
+                    style={[styles.langChip, sttLang === opt.key && styles.langChipActive]}
+                    onPress={() => setSttLang(opt.key)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Dictation language ${opt.label}`}
+                  >
+                    <Text style={[styles.langChipText, sttLang === opt.key && styles.langChipTextActive]}>
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+            <View style={[styles.summaryBox, sttListening && styles.summaryBoxActive]}>
+              <TextInput
+                style={styles.summaryInput}
+                multiline
+                textAlignVertical="top"
+                placeholder="Tap the mic and speak today's class summary, homework, and remarks..."
+                placeholderTextColor="#94A3B8"
+                value={topic}
+                onChangeText={setTopic}
+              />
+              <View style={styles.summaryFooter}>
+                <Text
+                  style={[
+                    styles.summaryHint,
+                    sttListening && { color: '#338A84', fontWeight: '700' },
+                    Boolean(sttError) && { color: '#DC2626', fontWeight: '600' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {sttListening
+                    ? 'Listening... tap mic to stop'
+                    : sttError || 'Tap mic to dictate or type here'}
+                </Text>
+                <Pressable
+                  style={({ pressed }) => [styles.summaryMicBtn, sttListening && styles.summaryMicBtnActive, pressed && { opacity: 0.85 }]}
+                  onPress={() => void toggleDictation()}
+                  accessibilityRole="button"
+                  accessibilityLabel={sttListening ? 'Stop voice dictation' : 'Start voice dictation'}
+                >
+                  <MicIcon color={sttListening ? '#FFFFFF' : '#338A84'} size={17} />
+                  <Text style={[styles.summaryMicText, sttListening && { color: '#FFFFFF' }]}>
+                    {sttListening ? 'Stop' : 'Speak'}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
             <Text style={styles.label}>Student Focus</Text>
             <View style={styles.focusRow}>
               {FOCUS_OPTIONS.map(opt => (
@@ -931,11 +1335,17 @@ export function TodayTab({
                 </Pressable>
               ))}
             </View>
-            <TextInput style={styles.input} placeholder="Optional attachment title (whiteboard photo/PDF)" value={attachTitle} onChangeText={setAttachTitle} />
-            <TextInput style={styles.input} placeholder="Optional photo / PDF URL" value={attachUrl} onChangeText={setAttachUrl} autoCapitalize="none" />
-            <TextInput style={styles.input} placeholder="Short remarks (optional)" value={remarks} onChangeText={setRemarks} />
             <View style={styles.modalActions}>
-              <Pressable style={styles.cancelBtn} onPress={() => setLogOpen(false)}><Text style={styles.cancelText}>Cancel</Text></Pressable>
+              <Pressable
+                style={styles.cancelBtn}
+                onPress={() => {
+                  stopDictation();
+                  setSttError(null);
+                  setLogOpen(false);
+                }}
+              >
+                <Text style={styles.cancelText}>Cancel</Text>
+              </Pressable>
               <Pressable style={[styles.saveBtn, busy && { opacity: 0.6 }]} disabled={busy} onPress={() => void handleEndClass()}>
                 <Text style={styles.saveText}>{busy ? 'Saving...' : 'Complete Class'}</Text>
               </Pressable>
@@ -968,7 +1378,7 @@ export function TodayTab({
         defaultSlot={data.tuition.preferredSlot}
         sessions={data.sessions}
         scheduleRequests={data.scheduleRequests ?? []}
-        onPickDay={day => setSelectedDay(day)}
+        onPickDay={handlePickDay}
         onClose={() => setMonthOpen(false)}
       />
     </View>
@@ -1030,10 +1440,13 @@ const styles = StyleSheet.create({
   startBtnIconWrap: { flexShrink: 0, width: 22, alignItems: 'center', justifyContent: 'center' },
   startBtnTextWrap: { flex: 1, alignItems: 'flex-start', gap: 2 },
   startBtnLocked: { backgroundColor: '#E2E8F0', elevation: 0, borderWidth: 1, borderColor: '#CBD5E1', paddingHorizontal: 18 },
+  startBtnCompleted: { backgroundColor: '#DCFCE7', elevation: 0, borderWidth: 1, borderColor: '#86EFAC', paddingHorizontal: 18 },
   startBtnText: { color: '#FFFFFF', fontSize: 14.5, fontWeight: '800' },
   startBtnTextLocked: { color: '#475569', fontSize: 13.5 },
+  startBtnTextCompleted: { color: '#15803D', fontSize: 14 },
   startBtnSub: { color: '#CCFBF1', fontSize: 10.5, fontWeight: '600' },
   startBtnSubLocked: { color: '#64748B' },
+  startBtnSubCompleted: { color: '#166534' },
   endBtn: { flexDirection: 'row', gap: 8, backgroundColor: '#DC2626', borderRadius: 14, paddingVertical: 13, alignItems: 'center', justifyContent: 'center', elevation: 2 },
   endBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
   parentNote: { fontSize: 12.5, color: '#475569', lineHeight: 18 },
@@ -1111,4 +1524,50 @@ const styles = StyleSheet.create({
   markLeaveBtnText: { fontWeight: '800', color: '#B91C1C' },
   saveBtn: { flex: 2, backgroundColor: '#0D9488', borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
   saveText: { fontWeight: '800', color: '#FFFFFF' },
+  delayRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 2 },
+  delayLabel: { fontSize: 11.5, fontWeight: '700', color: '#64748B' },
+  delayChips: { flexDirection: 'row', gap: 6 },
+  delayChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: '#FFF7ED', borderWidth: 1, borderColor: '#FDBA74' },
+  delayChipActive: { backgroundColor: '#DCFCE7', borderColor: '#4ADE80' },
+  delayChipText: { fontSize: 11, fontWeight: '800', color: '#C2410C' },
+  delayChipTextActive: { color: '#15803D' },
+  langToggleRow: { flexDirection: 'row', gap: 4, backgroundColor: '#F1F5F9', borderRadius: 999, padding: 2 },
+  langChip: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 },
+  langChipActive: { backgroundColor: '#338A84' },
+  langChipText: { fontSize: 10.5, fontWeight: '700', color: '#64748B' },
+  langChipTextActive: { color: '#FFFFFF' },
+  summaryBox: { borderWidth: 1.5, borderColor: '#CBD5E1', borderRadius: 14, backgroundColor: '#F8FAFC', overflow: 'hidden' },
+  summaryBoxActive: { borderColor: '#338A84', backgroundColor: '#F0FDFA' },
+  summaryInput: { minHeight: 132, maxHeight: 220, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 8, fontSize: 14.5, lineHeight: 21, color: '#0F172A' },
+  summaryFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
+  summaryHint: { flex: 1, fontSize: 11.5, color: '#64748B' },
+  summaryMicBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#F0FDFA', borderWidth: 1, borderColor: '#338A84', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+  summaryMicBtnActive: { backgroundColor: '#338A84', borderColor: '#338A84' },
+  summaryMicText: { fontSize: 12, fontWeight: '800', color: '#338A84' },
+  delayModalBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.52)', justifyContent: 'center', padding: 22 },
+  delayModalCard: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 20, gap: 10, alignItems: 'center', borderWidth: 1, borderColor: '#CCFBF1', elevation: 6 },
+  delayModalBadge: { backgroundColor: '#F0FDFA', borderWidth: 1.5, borderColor: '#338A84', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 },
+  delayModalBadgeText: { fontSize: 14, fontWeight: '800', color: '#0F766E' },
+  delayModalTitle: { fontSize: 16.5, fontWeight: '800', color: '#0F172A', textAlign: 'center' },
+  delayModalBody: { fontSize: 13, lineHeight: 19, color: '#475569', textAlign: 'center' },
+  delayModalActions: { flexDirection: 'row', gap: 10, width: '100%', marginTop: 6 },
+  delayModalCancelBtn: { flex: 1, backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
+  delayModalCancelText: { fontSize: 13.5, fontWeight: '700', color: '#475569' },
+  delayModalConfirmBtn: { flex: 1.3, backgroundColor: '#338A84', borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
+  delayModalConfirmText: { fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' },
+  overviewCard: { backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 12, padding: 12, gap: 6, marginTop: 2 },
+  overviewDate: { fontSize: 13.5, fontWeight: '800', color: '#0F172A' },
+  overviewTime: { fontSize: 11.5, fontWeight: '600', color: '#64748B' },
+  overviewSummary: { fontSize: 13, lineHeight: 19, color: '#334155', fontWeight: '500' },
+  overviewEmptyNote: { fontSize: 12.5, color: '#94A3B8', fontStyle: 'italic' },
+  overviewTapHint: { fontSize: 11, fontWeight: '700', color: '#338A84', paddingTop: 2 },
+  ovStatusBadge: { backgroundColor: '#FEE2E2', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  ovStatusBadgeDone: { backgroundColor: '#DCFCE7' },
+  ovStatusText: { fontSize: 11, fontWeight: '800', color: '#B91C1C' },
+  ovMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, paddingHorizontal: 12, backgroundColor: '#F8FAFC', borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0' },
+  ovMetaLabel: { fontSize: 11, fontWeight: '700', color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.4 },
+  ovNotesBox: { backgroundColor: '#F8FAFC', borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0', padding: 12, gap: 5 },
+  ovNotesText: { fontSize: 13.5, lineHeight: 20, color: '#0F172A', fontWeight: '500' },
+  ovCloseBtn: { backgroundColor: '#338A84', borderRadius: 12, paddingVertical: 12, alignItems: 'center', marginTop: 4 },
+  ovCloseText: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
 });

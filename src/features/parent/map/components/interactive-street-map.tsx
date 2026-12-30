@@ -1,15 +1,16 @@
 import type { MapTeacherItem } from '../api';
 import * as React from 'react';
-import { Image, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { OSM_TILE_URL } from '@/components/wf/leaflet-map-shell';
 
-import { useInlinedAssetUri, VERIFY_TICK_ICON } from '@/features/teacher/teacher-avatar';
+import { DEFAULT_PARENT_AVATAR, DEFAULT_STUDENT_AVATAR, isWebViewSafeUri, useInlinedAssetUri, VERIFY_TICK_ICON } from '@/features/teacher/teacher-avatar';
 
 export type CenterPinRole = 'parent' | 'student';
 
 const DEFAULT_PIN_ASSETS: Record<CenterPinRole, number> = {
-  parent: require('../../../../../assets/parents-with-child.png'),
-  student: require('../../../../../assets/student-with-book.png'),
+  parent: DEFAULT_PARENT_AVATAR,
+  student: DEFAULT_STUDENT_AVATAR,
 };
 
 const LEAFLET_CSS = `
@@ -194,10 +195,7 @@ function buildLeafletHtml(input: {
       maxBounds: PATNA_BOUNDS,
       maxBoundsViscosity: 1.0
     }).setView([data.lat, data.lng], 14);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      bounds: PATNA_BOUNDS
-    }).addTo(map);
+    L.tileLayer('${OSM_TILE_URL}', { maxZoom: 19, bounds: PATNA_BOUNDS }).addTo(map);
 
     const circle = L.circle([data.lat, data.lng], {
       radius: data.radiusMeters,
@@ -218,11 +216,21 @@ function buildLeafletHtml(input: {
       }).addTo(map);
     }
 
+    const fallbackAvatarSvg = '<div class="you-teardrop-img" style="display:flex;align-items:center;justify-content:center;background:#0F172A;">'
+      + '<svg width="20" height="20" viewBox="0 0 24 24" fill="none">'
+      + '<circle cx="12" cy="8.5" r="4" fill="#FFFFFF"/>'
+      + '<path d="M5 20c0-3.8 3.2-6.5 7-6.5s7 2.7 7 6.5" fill="#35D0BA"/>'
+      + '</svg></div>';
+    const centerPinInner = data.centerAvatarSrc
+      ? '<img class="you-teardrop-img" alt="" src="' + data.centerAvatarSrc + '" onerror="this.style.display=&#39;none&#39;;if(this.nextElementSibling)this.nextElementSibling.style.display=&#39;flex&#39;;" />'
+        + '<div class="you-teardrop-img" style="display:none;align-items:center;justify-content:center;background:#0F172A;">'
+        + '<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8.5" r="4" fill="#FFFFFF"/><path d="M5 20c0-3.8 3.2-6.5 7-6.5s7 2.7 7 6.5" fill="#35D0BA"/></svg></div>'
+      : fallbackAvatarSvg;
     const pinHtml = '<div class="you-teardrop">'
       + '<svg width="48" height="58" viewBox="0 0 44 54" fill="none">'
       + '<path d="M22 2C11.5 2 3 10.4 3 20.8C3 34.4 22 52 22 52C22 52 41 34.4 41 20.8C41 10.4 32.5 2 22 2Z" fill="#35D0BA" />'
       + '</svg>'
-      + '<img class="you-teardrop-img" src="' + data.centerAvatarSrc + '" />'
+      + centerPinInner
       + '</div>';
     const youIcon = L.divIcon({ className: '', html: pinHtml, iconSize: [48, 58], iconAnchor: [24, 58] });
     L.marker([data.lat, data.lng], { icon: youIcon, zIndexOffset: 1000 }).addTo(map);
@@ -272,38 +280,9 @@ export function InteractiveStreetMap({
   fullBleed?: boolean;
   onSelect: (teacher: MapTeacherItem) => void;
 }) {
-  const defaultResolvedUri = React.useMemo(
-    () => Image.resolveAssetSource(DEFAULT_PIN_ASSETS[centerPinRole])?.uri || '',
-    [centerPinRole],
-  );
-  const [inlinedDefaultUri, setInlinedDefaultUri] = React.useState(defaultResolvedUri);
-
-  React.useEffect(() => {
-    let active = true;
-    if (!defaultResolvedUri || defaultResolvedUri.startsWith('data:')) {
-      setInlinedDefaultUri(defaultResolvedUri);
-      return undefined;
-    }
-    fetch(defaultResolvedUri)
-      .then(res => res.blob())
-      .then((blob) => {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          if (active && typeof reader.result === 'string')
-            setInlinedDefaultUri(reader.result);
-        };
-        reader.readAsDataURL(blob);
-      })
-      .catch(() => {
-        if (active)
-          setInlinedDefaultUri(defaultResolvedUri);
-      });
-    return () => {
-      active = false;
-    };
-  }, [defaultResolvedUri]);
-
-  const centerAvatarSrc = centerAvatarUri || inlinedDefaultUri || defaultResolvedUri;
+  const inlinedDefaultUri = useInlinedAssetUri(DEFAULT_PIN_ASSETS[centerPinRole]);
+  const safeCustomUri = isWebViewSafeUri(centerAvatarUri) ? centerAvatarUri! : '';
+  const centerAvatarSrc = safeCustomUri || inlinedDefaultUri || '';
   const verifyTickSrc = useInlinedAssetUri(VERIFY_TICK_ICON);
 
   const html = React.useMemo(

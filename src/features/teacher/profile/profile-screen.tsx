@@ -24,12 +24,14 @@ import {
   Field,
   Screen,
 } from '@/components/wf';
-import { useSignOut } from '@/features/admin/admin-menu';
-import { useDeleteAvatar, useMyProfile, useUpdateProfile, useUploadAvatar } from '@/features/admin/misc-api';
+import { AppModeSwitcherCard } from '@/features/auth/components/app-mode-switcher-card';
 import { useAuthStore } from '@/features/auth/use-auth-store';
+import { useSignOut } from '@/features/auth/use-sign-out';
+import { useDeleteAvatar, useMyProfile, useUpdateProfile, useUploadAvatar } from '@/features/profile/profile-api';
 import { KycUploadSection } from '@/features/teacher/home/go-live-plan-card';
 import { getErrorMessage } from '@/lib/api/client';
 import { fetchTeacherOnboarding } from '../onboarding/api';
+import { getDefaultTeacherAvatar } from '../teacher-avatar';
 import { LocationDetailsCard, TeachingOverviewCard } from './teacher-teaching-profile';
 
 type ProfileTab = 'basic' | 'teaching' | 'location' | 'kyc';
@@ -105,6 +107,7 @@ function CompletionBanner({ percent, missing }: { percent: number; missing: stri
 
 function TeacherAvatarHeader({
   name,
+  gender,
   avatarUrl,
   isLive,
   uploading,
@@ -112,6 +115,7 @@ function TeacherAvatarHeader({
   onRemovePhoto,
 }: {
   name: string;
+  gender?: string | null;
   avatarUrl?: string | null;
   isLive: boolean;
   uploading: boolean;
@@ -121,13 +125,11 @@ function TeacherAvatarHeader({
   return (
     <View style={styles.avatarHeader}>
       <Pressable onPress={onPickPhoto} disabled={uploading} style={styles.avatarWrap}>
-        {avatarUrl
-          ? <Image source={{ uri: avatarUrl }} style={styles.avatarImg} />
-          : (
-              <View style={styles.avatarFallback}>
-                <Text style={styles.avatarInitial}>{(name || 'T').charAt(0).toUpperCase()}</Text>
-              </View>
-            )}
+        <Image
+          source={avatarUrl ? { uri: avatarUrl } : getDefaultTeacherAvatar(gender)}
+          style={styles.avatarImg}
+          resizeMode="cover"
+        />
         <View style={styles.camBadge}>
           {uploading ? <ActivityIndicator size="small" color="#FFF" /> : <Camera size={14} color="#FFF" />}
         </View>
@@ -249,6 +251,7 @@ async function pickAndUploadAvatar(mutateAsync: (fd: FormData) => Promise<unknow
   if (res.canceled || !asset?.uri)
     return;
   const fd = new FormData();
+  fd.append('purpose', 'avatar');
   fd.append('file', {
     uri: asset.uri,
     name: asset.fileName || `avatar-${Date.now()}.jpg`,
@@ -352,6 +355,7 @@ export function ProfileScreen() {
     <Screen title="My Profile" subtitle="Manage your details, teaching & KYC" onBack={() => router.back()} bottomInset={insets.bottom + 72}>
       <TeacherAvatarHeader
         name={fullName || onboarding?.name || 'Teacher'}
+        gender={gender || onboarding?.gender || null}
         avatarUrl={avatarUrl}
         isLive={Boolean(onboarding?.isLiveOnMap)}
         uploading={uploadAvatar.isPending}
@@ -360,6 +364,10 @@ export function ProfileScreen() {
       />
 
       <CompletionBanner percent={percent} missing={missing} />
+
+      <View style={{ marginBottom: 12 }}>
+        <AppModeSwitcherCard currentMode="teacher" />
+      </View>
 
       <ProfileTabBar activeTab={activeTab} onSelect={setActiveTab} />
 

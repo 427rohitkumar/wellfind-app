@@ -304,10 +304,6 @@ export function TeacherMapScreen() {
       return tid === teacherId && (r.status === 'pending' || r.status === 'accepted');
     });
 
-  const _toggleBulkId = (teacherId: number) => {
-    setBulkIds(prev => (prev.includes(teacherId) ? prev.filter(id => id !== teacherId) : [...prev, teacherId]));
-  };
-
   const handleBulkSend = async () => {
     if (bulkIds.length === 0)
       return;

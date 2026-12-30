@@ -1,4 +1,5 @@
 import type { TextStyle, ViewStyle } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as React from 'react';
@@ -16,6 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ArrowLeft, Bell, UserRound } from '@/components/ui/icons';
+import { getActiveAppMode } from '@/features/auth/active-app-mode';
 import { useAuthStore } from '@/features/auth/use-auth-store';
 import { useUnreadCount } from '@/features/notifications/api';
 import { getDefaultTeacherAvatar } from '@/features/teacher/teacher-avatar';
@@ -25,6 +27,8 @@ export const COLORS = {
   card: '#FFFFFF',
   border: '#E2E8F0',
   navy: '#101D36',
+  primary: '#338A84',
+  primaryDark: '#0F766E',
   teal: '#0D9488',
   tealLight: '#35D0BA',
   text: '#0F172A',
@@ -98,16 +102,7 @@ export function HeaderActions() {
   const unread = useUnreadCount(!!user).data ?? 0;
 
   const onProfile = () => {
-    if (
-      user?.role === 'super_admin'
-      || user?.role === 'counsellor'
-      || user?.role === 'operations'
-    ) {
-      router.push('/admin/profile' as any);
-    }
-    else {
-      router.push('/profile' as any);
-    }
+    router.push((getActiveAppMode() === 'student' ? '/parent/profile' : '/profile') as any);
   };
 
   return (
@@ -135,7 +130,7 @@ export function HeaderActions() {
       >
         {avatarUrl
           ? (
-              <Image source={{ uri: avatarUrl }} style={s.profileAvatarImg} />
+              <ExpoImage source={{ uri: avatarUrl }} style={s.profileAvatarImg} cachePolicy="memory-disk" contentFit="cover" />
             )
           : isTeacher
             ? (

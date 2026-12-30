@@ -10,22 +10,15 @@ describe('resolveNotificationRoute', () => {
     expect(resolveNotificationRoute({ screen: '/fees' }, teacher)).toBe('/fees');
   });
 
-  it('never opens admin screens for a teacher', () => {
+  it('falls back to Notification Center for removed Web CRM /admin/* screens', () => {
     expect(resolveNotificationRoute({ screen: '/admin/enquiry/5' }, teacher)).toBe('/notifications');
-  });
-
-  it('opens admin screens the role may see', () => {
-    expect(resolveNotificationRoute({ screen: '/admin/enquiry/5' }, counselor)).toBe('/admin/enquiry/5');
-    expect(resolveNotificationRoute({ screen: '/admin/teacher-payments' }, superAdmin)).toBe('/admin/teacher-payments');
-  });
-
-  it('falls back to the Notification Center without module permission', () => {
-    expect(resolveNotificationRoute({ screen: '/admin/teacher-payments' }, counselor)).toBe('/notifications');
+    expect(resolveNotificationRoute({ screen: '/admin/enquiry/5' }, counselor)).toBe('/notifications');
+    expect(resolveNotificationRoute({ screen: '/admin/teacher-payments' }, superAdmin)).toBe('/notifications');
     expect(resolveNotificationRoute({ screen: '/admin/application/3' }, counselor)).toBe('/notifications');
   });
 
-  it('maps the shared /profile screen per role', () => {
-    expect(resolveNotificationRoute({ screen: '/profile' }, superAdmin)).toBe('/admin/profile');
+  it('maps the shared /profile screen safely inside the mobile app', () => {
+    expect(resolveNotificationRoute({ screen: '/profile' }, superAdmin)).toBe('/profile');
     expect(resolveNotificationRoute({ screen: '/profile' }, teacher)).toBe('/profile');
   });
 

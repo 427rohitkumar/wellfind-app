@@ -7,7 +7,7 @@ import { showMessage } from 'react-native-flash-message';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { ArrowLeft, CheckCircle, ClipboardList, ShieldCheck, TrendingUp } from '@/components/ui/icons';
+import { ArrowLeft } from '@/components/ui/icons';
 import { getDefaultTeacherAvatar, UNVERIFY_TICK_ICON, VERIFY_TICK_ICON } from '@/features/teacher/teacher-avatar';
 import { getErrorMessage } from '@/lib/api/client';
 import { formatDistance } from '@/lib/format-distance';
@@ -174,88 +174,6 @@ function DetailRowsCard({ teacher, feeText }: { teacher: MapTeacherItem; feeText
       <View style={styles.availStrip}>
         <View style={[styles.availDot, { backgroundColor: teacher.activeStudentsCount > 0 ? '#0B69A3' : '#16A34A' }]} />
         <Text style={styles.availText}>{availabilityText}</Text>
-      </View>
-    </View>
-  );
-}
-
-// eslint-disable-next-line unused-imports/no-unused-vars
-function SaasBenefitsCard({ saasOptIn }: { saasOptIn: boolean }) {
-  if (!saasOptIn) {
-    return (
-      <View style={styles.leadInfoCard}>
-        <View style={styles.saasHeader}>
-          <Text style={styles.leadInfoTitle}>Smart Tracking • Not Enabled</Text>
-          <View style={styles.lockedTag}>
-            <Text style={styles.lockedTagText}>🔒 Basic Tuition</Text>
-          </View>
-        </View>
-        <Text style={styles.leadInfoText}>
-          This tutor teaches Basic Home Tuition. Live attendance, weekly tests &amp; study notes are not unlocked in your app.
-        </Text>
-      </View>
-    );
-  }
-
-  const perks = [
-    {
-      key: 'att',
-      title: 'Live Attendance',
-      sub: 'Daily class check-in alerts',
-      bg: '#DCFCE7',
-      iconColor: '#15803D',
-      Icon: CheckCircle,
-    },
-    {
-      key: 'prog',
-      title: 'Weekly Progress',
-      sub: 'Test marks & growth chart',
-      bg: '#E0F2FE',
-      iconColor: '#0369A1',
-      Icon: TrendingUp,
-    },
-    {
-      key: 'notes',
-      title: 'Homework & Notes',
-      sub: 'Shared chapter PDFs in-app',
-      bg: '#FEF3C7',
-      iconColor: '#B45309',
-      Icon: ClipboardList,
-    },
-    {
-      key: 'trust',
-      title: '100% Transparent',
-      sub: 'Clear fees & class day count',
-      bg: '#CCFBF1',
-      iconColor: '#0F766E',
-      Icon: ShieldCheck,
-    },
-  ];
-
-  return (
-    <View style={styles.saasCard}>
-      <View style={styles.saasHeader}>
-        <View style={styles.saasTitleCol}>
-          <Text style={styles.saasTitle}>Smart Tracking Active</Text>
-          <Text style={styles.saasSub}>Tests, progress reports &amp; notes unlocked for your child:</Text>
-        </View>
-        <View style={styles.saasTag}>
-          <Text style={styles.saasTagText}>🔓 Unlocked</Text>
-        </View>
-      </View>
-      <View style={styles.perksGrid}>
-        {perks.map(({ key, title, sub, bg, iconColor, Icon }) => (
-          <View key={key} style={styles.perkTile}>
-            <View style={styles.perkTopRow}>
-              <View style={[styles.perkIconBox, { backgroundColor: bg }]}>
-                <Icon size={16} color={iconColor} />
-              </View>
-              <Text style={styles.perkUnlock}>✓ Active</Text>
-            </View>
-            <Text style={styles.perkTitle} numberOfLines={1}>{title}</Text>
-            <Text style={styles.perkSub} numberOfLines={2}>{sub}</Text>
-          </View>
-        ))}
       </View>
     </View>
   );

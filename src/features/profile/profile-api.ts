@@ -1,53 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { useAuthStore } from '@/features/auth/use-auth-store';
 import { client, unwrap } from '@/lib/api/client';
 import { useQuery } from '@/lib/api/use-query';
-
-export type AnalyticsOverview = {
-  kpis: Record<string, { value: number; change: number }>;
-  summary: { engagedSessions: number; keyEvents: number; returningUsers: number };
-  trend: { date: string; activeUsers: number; newUsers: number; sessions: number; views: number }[];
-  channels: { channel: string; sessions: number; users: number; engagementRate: number; keyEvents: number }[];
-  landingPages: { path: string; title: string; views: number; users: number }[];
-  devices: { label: string; value: number }[];
-  geography: { label: string; value: number }[];
-  topEvents: { name: string; count: number; keyEvent: boolean }[];
-};
-
-export function useAnalytics(period: string) {
-  return useQuery({
-    queryKey: ['admin', 'analytics', period],
-    retry: false,
-    queryFn: async () => unwrap<AnalyticsOverview>((await client.get('/api/admin/analytics/overview', { params: { period } })).data),
-  });
-}
-
-export type MailLog = {
-  id: number;
-  recipient: string;
-  recipientName: string | null;
-  template: string;
-  subject: string;
-  status: 'queued' | 'sent' | 'failed' | 'skipped';
-  error: string | null;
-  attempts: number;
-  sentAt: string | null;
-  createdAt: string;
-};
-
-export function useMailLogs(params: { status?: string; search?: string }) {
-  return useQuery({
-    queryKey: ['admin', 'mail', 'logs', params],
-    queryFn: async () => {
-      const q: Record<string, string> = { limit: '50' };
-      Object.entries(params).forEach(([k, v]) => {
-        if (v && v !== 'all')
-          q[k] = v;
-      });
-      return unwrap<{ docs: MailLog[]; totalDocs: number }>((await client.get('/api/admin/mail/logs', { params: q })).data);
-    },
-  });
-}
 
 export type MyProfile = {
   email: string;
@@ -101,7 +56,10 @@ export function useUploadAvatar() {
       });
       return unwrap<{ avatar: string }>(res.data);
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      const current = useAuthStore.getState().user;
+      if (current && data?.avatar)
+        useAuthStore.getState().setUser({ ...current, avatar: data.avatar });
       qc.invalidateQueries({ queryKey: ['profile'] });
     },
   });
@@ -115,6 +73,9 @@ export function useDeleteAvatar() {
       return unwrap<{ avatar: null }>(res.data);
     },
     onSuccess: () => {
+      const current = useAuthStore.getState().user;
+      if (current)
+        useAuthStore.getState().setUser({ ...current, avatar: null });
       qc.invalidateQueries({ queryKey: ['profile'] });
     },
   });

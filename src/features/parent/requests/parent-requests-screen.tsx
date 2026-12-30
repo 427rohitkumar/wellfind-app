@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronRight, Phone } from '@/components/ui/icons';
 import { Screen } from '@/components/wf';
+import { useRequestBadgeStore } from '@/features/notifications/request-badge-store';
 import { getErrorMessage } from '@/lib/api/client';
 import { bookTeacherRequest, fetchParentDemoRequests, toMapTeacherFromRequest, updateParentDemoRequest } from '../map/api';
 import { RequestDetailModal } from './request-detail-modal';
@@ -277,10 +278,15 @@ export function ParentRequestsScreen() {
   const [selectedItem, setSelectedItem] = React.useState<DemoRequestItem | null>(null);
   const [declineTargetId, setDeclineTargetId] = React.useState<number | null>(null);
 
+  const syncParentRequests = useRequestBadgeStore(s => s.syncParentRequests);
+  const markParentRequestSeen = useRequestBadgeStore(s => s.markParentRequestSeen);
+
   const load = React.useCallback(async () => {
     try {
       const list = await fetchParentDemoRequests();
-      setItems(list ?? []);
+      const safeList = list ?? [];
+      setItems(safeList);
+      syncParentRequests(safeList);
     }
     catch {
       setItems([]);
@@ -348,7 +354,10 @@ export function ParentRequestsScreen() {
                   key={item.id}
                   item={item}
                   busy={busyId === item.id}
-                  onPress={() => setSelectedItem(item)}
+                  onPress={() => {
+                    markParentRequestSeen(item.id);
+                    setSelectedItem(item);
+                  }}
                   onAccept={() => void runRequestAction(item.id, () => updateParentDemoRequest(item.id, 'accept'))}
                   onDecline={() => setDeclineTargetId(item.id)}
                   onBook={() => void runRequestAction(item.id, () => bookTeacherRequest(item.id))}

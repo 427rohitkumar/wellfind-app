@@ -32,8 +32,9 @@ import {
   deleteSyllabusChapter,
   deleteSyllabusSubject,
   fetchSmartTrackingOverview,
-  updateSyllabusStatus,
+  toggleMutualSyllabusCheck,
 } from './api';
+import { AreaLeaderboardCard } from './area-leaderboard-card';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -489,7 +490,7 @@ function SubjectDropdownCard({
   isTeacher: boolean;
   completedTimes: Record<number, string>;
   onToggleExpand: () => void;
-  onToggleChapter: (item: SyllabusItem) => void;
+  onToggleChapter: (item: SyllabusItem, actor: 'teacher' | 'student') => void;
   onDeleteChapter: (item: SyllabusItem) => void;
   onDeleteSubject: () => void;
   onAddChapter: () => void;
@@ -540,21 +541,22 @@ function SubjectDropdownCard({
               {chapters.length === 0
                 ? <Text style={styles.emptySmall}>No chapters yet. Tap below to add like a book index.</Text>
                 : chapters.map((item, idx) => {
-                    const checked = item.status === 'completed';
-                    const stamp = checked ? fmtCompletedAt(completedTimes[item.id] || (item as { updatedAt?: string }).updatedAt) : '';
+                    const tChecked = Boolean(item.teacherChecked ?? (item.status === 'completed'));
+                    const sChecked = Boolean(item.studentChecked);
+                    const checked = tChecked && sChecked;
+                    const stamp = tChecked ? fmtCompletedAt(completedTimes[item.id] || item.teacherCheckedAt || (item as { updatedAt?: string }).updatedAt) : '';
                     return (
-                      <Pressable
+                      <View
                         key={item.id}
                         style={[
                           styles.indexRow,
                           checked && (idx % 2 === 0 ? styles.indexRowCheckedEven : styles.indexRowCheckedOdd),
                         ]}
-                        onPress={() => onToggleChapter(item)}
                       >
                         <Text style={styles.indexNum}>{`${idx + 1}.`}</Text>
                         <View style={{ flex: 1, gap: 2 }}>
                           <View style={styles.chapTitleRow}>
-                            <Text style={[styles.chapTitle, checked && styles.chapTitleDone, { flexShrink: 1 }]}>
+                            <Text style={[styles.chapTitle, tChecked && styles.chapTitleDone, { flexShrink: 1 }]}>
                               {item.chapterTitle}
                             </Text>
                             {isTeacher
@@ -562,10 +564,7 @@ function SubjectDropdownCard({
                                   <Pressable
                                     hitSlop={8}
                                     style={({ pressed }) => [styles.inlineTrashBtn, pressed && styles.inlineTrashBtnPressed]}
-                                    onPress={(e) => {
-                                      e.stopPropagation();
-                                      onDeleteChapter(item);
-                                    }}
+                                    onPress={() => onDeleteChapter(item)}
                                     accessibilityLabel={`Delete ${item.chapterTitle}`}
                                   >
                                     <TrashIcon color="#94A3B8" size={13} />
@@ -573,12 +572,35 @@ function SubjectDropdownCard({
                                 )
                               : null}
                           </View>
-                          {checked && stamp ? <Text style={styles.stampText}>{`Completed · ${stamp}`}</Text> : null}
+                          {tChecked && stamp ? <Text style={styles.stampText}>{`Teacher · ${stamp}${sChecked ? ' · Mutual ✓' : ''}`}</Text> : sChecked ? <Text style={styles.stampText}>Student checked ✓</Text> : null}
                         </View>
-                        <View style={[styles.chapCheck, checked && styles.chapCheckDone, { flexShrink: 0 }]}>
-                          <Text style={styles.chapCheckText}>{checked ? '✓' : ''}</Text>
+                        <View style={styles.dualTickWrap}>
+                          <Pressable
+                            hitSlop={6}
+                            disabled={!isTeacher}
+                            onPress={() => onToggleChapter(item, 'teacher')}
+                            style={[styles.tickPill, tChecked && styles.tickPillTeacherDone, !isTeacher && { opacity: tChecked ? 0.9 : 0.45 }]}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Teacher check ${item.chapterTitle}`}
+                          >
+                            <Text style={[styles.tickPillText, tChecked && styles.tickPillTextDone]}>
+                              {tChecked ? 'T✓' : 'T'}
+                            </Text>
+                          </Pressable>
+                          <Pressable
+                            hitSlop={6}
+                            disabled={isTeacher}
+                            onPress={() => onToggleChapter(item, 'student')}
+                            style={[styles.tickPill, sChecked && styles.tickPillStudentDone, isTeacher && { opacity: sChecked ? 0.9 : 0.45 }]}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Student check ${item.chapterTitle}`}
+                          >
+                            <Text style={[styles.tickPillText, sChecked && styles.tickPillTextDone]}>
+                              {sChecked ? 'S✓' : 'S'}
+                            </Text>
+                          </Pressable>
                         </View>
-                      </Pressable>
+                      </View>
                     );
                   })}
               {isTeacher
@@ -658,14 +680,18 @@ function SyllabusDetailBody({
     setSubjModal(false);
   };
 
-  const handleToggleChapter = async (item: SyllabusItem) => {
-    if (!isTeacher)
+  const handleToggleChapter = async (item: SyllabusItem, actor: 'teacher' | 'student') => {
+    if (actor === 'teacher' && !isTeacher)
       return;
-    const next: SyllabusItem['status'] = item.status === 'completed' ? 'not_started' : 'completed';
-    if (next === 'completed')
+    if (actor === 'student' && isTeacher)
+      return;
+    const patch = actor === 'teacher'
+      ? { teacherChecked: !(item.teacherChecked ?? (item.status === 'completed')) }
+      : { studentChecked: !item.studentChecked };
+    if (actor === 'teacher' && patch.teacherChecked)
       setCompletedTimes(p => ({ ...p, [item.id]: new Date().toISOString() }));
     try {
-      await updateSyllabusStatus(data.tuition.id, item.id, next);
+      await toggleMutualSyllabusCheck(data.tuition.id, item.id, patch);
       await onReload();
     }
     catch (err) {
@@ -776,7 +802,7 @@ function SyllabusDetailBody({
                   isTeacher={isTeacher}
                   completedTimes={completedTimes}
                   onToggleExpand={() => toggleSubj(s)}
-                  onToggleChapter={it => void handleToggleChapter(it)}
+                  onToggleChapter={(it, actor) => void handleToggleChapter(it, actor)}
                   onDeleteChapter={it => setConfirmDelete({ kind: 'chapter', item: it })}
                   onDeleteSubject={() => setConfirmDelete({ kind: 'subject', subject: s })}
                   onAddChapter={() => setChapModalFor(s)}
@@ -957,6 +983,7 @@ function TestsDetailBody({
 
   return (
     <View style={styles.stack}>
+      <AreaLeaderboardCard demoRequestId={data.tuition.id} />
       {data.tests.length === 0
         ? (
             <View style={styles.emptyHeroCard}>
@@ -1489,4 +1516,10 @@ const styles = StyleSheet.create({
   dangerBtn: { flex: 1, backgroundColor: '#DC2626', borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
   confirmBody: { fontSize: 13, lineHeight: 19, color: '#475569' },
   saveText: { fontWeight: '800', color: '#FFFFFF' },
+  dualTickWrap: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 0 },
+  tickPill: { minWidth: 30, height: 24, borderRadius: 7, paddingHorizontal: 6, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#F8FAFC', alignItems: 'center', justifyContent: 'center' },
+  tickPillTeacherDone: { backgroundColor: '#338A84', borderColor: '#338A84' },
+  tickPillStudentDone: { backgroundColor: '#16A34A', borderColor: '#16A34A' },
+  tickPillText: { fontSize: 11, fontWeight: '800', color: '#64748B' },
+  tickPillTextDone: { color: '#FFFFFF' },
 });

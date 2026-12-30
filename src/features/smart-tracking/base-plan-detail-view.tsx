@@ -4,8 +4,9 @@ import * as React from 'react';
 import { Image, Modal, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import { showMessage } from 'react-native-flash-message';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-
 import { ChevronRight, Clock, Close } from '@/components/ui/icons';
+
+import { NavigateMapsButton } from '@/components/wf/google-maps-nav';
 import { getErrorMessage } from '@/lib/api/client';
 import { updateSmartTrackingEntitlement } from './api';
 import { ClassTimingModal, parseClassSlot } from './class-timing-modal';
@@ -87,7 +88,7 @@ function addMonthsIso(iso?: string | null, months = 1): string | null {
   return next.toISOString().slice(0, 10);
 }
 
-function StudentHeroCard({ tuition, baseFee }: { tuition: SmartTrackingOverview['tuition']; baseFee: number }) {
+function StudentHeroCard({ tuition, baseFee, isTeacher }: { tuition: SmartTrackingOverview['tuition']; baseFee: number; isTeacher: boolean }) {
   const initial = (tuition.studentName || 'S').charAt(0).toUpperCase();
   return (
     <View style={styles.heroCard}>
@@ -135,6 +136,16 @@ function StudentHeroCard({ tuition, baseFee }: { tuition: SmartTrackingOverview[
             )
           : null}
       </View>
+      {isTeacher && tuition.studentCoords
+        ? (
+            <NavigateMapsButton
+              origin={tuition.teacherCoords}
+              destination={tuition.studentCoords}
+              label="Navigate to Student Home (Google Maps)"
+              compact
+            />
+          )
+        : null}
     </View>
   );
 }
@@ -483,7 +494,7 @@ export function BasePlanDetailView({
 
   return (
     <View style={styles.wrap}>
-      <StudentHeroCard tuition={data.tuition} baseFee={baseFee} />
+      <StudentHeroCard tuition={data.tuition} baseFee={baseFee} isTeacher={data.role === 'teacher'} />
       <CycleVisualCard demoRequestId={demoRequestId} data={data} onReload={onReload} />
       <PaymentQrCard data={data} onManage={() => router.push('/(app)/payment-details' as any)} />
       <SmartModeSwitchCard demoRequestId={demoRequestId} role={data.role} entitlement={ent} onReload={onReload} />

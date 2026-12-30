@@ -3,6 +3,7 @@ import * as React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { WebView } from 'react-native-webview';
+import { OSM_TILE_URL } from '@/components/wf/leaflet-map-shell';
 import { UNVERIFY_TICK_ICON, useInlinedAssetUri, useInlinedDefaultTeacherAvatar, VERIFY_TICK_ICON } from '../teacher-avatar';
 import { NearbyStudentsSheet, NearbyTeachersSheet } from './nearby-students-sheet';
 import { ParentDotDetailModal } from './parent-dot-detail-modal';
@@ -118,15 +119,18 @@ function buildAreaMapHtml(opts: {
     const map = L.map('map', {
       zoomControl: false, attributionControl: false
     }).setView([d.lat, d.lng], 14);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+    L.tileLayer('${OSM_TILE_URL}', { maxZoom: 19 }).addTo(map);
     const circle = L.circle([d.lat, d.lng], {
       radius: d.radiusMeters, color: '#00B894', weight: 1.8, dashArray: '5, 5',
       fillColor: '#00B894', fillOpacity: 0.14
     }).addTo(map);
     map.fitBounds(circle.getBounds(), { padding: [18, 18], animate: false });
-    const meInner = '<img src="' + d.avatarSrc + '" style="width:100%;height:100%;object-fit:cover;" />';
+    const safeMeSrc = /^data:|^https?:|^file:|^content:/i.test(d.avatarSrc || '') ? d.avatarSrc : '';
+    const meInner = safeMeSrc
+      ? '<img src="' + safeMeSrc + '" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display=&#39;none&#39;;if(this.nextElementSibling)this.nextElementSibling.style.display=&#39;flex&#39;;" /><div style="display:none;width:100%;height:100%;align-items:center;justify-content:center;background:#0F172A;color:#35D0BA;font-family:sans-serif;font-size:12px;font-weight:800;">' + (d.initials || 'T') + '</div>'
+      : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#0F172A;color:#35D0BA;font-family:sans-serif;font-size:12px;font-weight:800;">' + (d.initials || 'T') + '</div>';
     const tickBg = d.isKycVerified ? '#FFFFFF' : '#334155';
-    const meTick = '<img class="me-tick" style="background:' + tickBg + ';" src="' + d.tickSrc + '" />';
+    const meTick = d.tickSrc ? '<img class="me-tick" alt="" style="background:' + tickBg + ';" src="' + d.tickSrc + '" onerror="this.style.display=&#39;none&#39;;" />' : '';
     const meIcon = L.divIcon({
       className: '',
       html: '<div class="me-pin-wrap"><div class="me-pin-drop"><div class="me-pin-inner">' + meInner + '</div></div>' + meTick + '</div>',

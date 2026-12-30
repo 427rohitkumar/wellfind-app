@@ -6,6 +6,8 @@ import { showMessage } from 'react-native-flash-message';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Phone } from '@/components/ui/icons';
+import { NavigateMapsButton } from '@/components/wf/google-maps-nav';
+import { useRequestBadgeStore } from '@/features/notifications/request-badge-store';
 import { client, getErrorMessage } from '@/lib/api/client';
 import { formatDistance } from '@/lib/format-distance';
 import { RequestDistanceMap } from './request-distance-map';
@@ -270,6 +272,15 @@ function RequestDetailContent({ item, busy, onRespond, onConfirmBooking }: Detai
                 busy={busy}
                 onConfirmBooking={onConfirmBooking}
               />
+              {item.requirementCoords
+                ? (
+                    <NavigateMapsButton
+                      origin={item.teacherCoords}
+                      destination={item.requirementCoords}
+                      label="Open Directions in Google Maps"
+                    />
+                  )
+                : null}
               <View style={styles.acceptedActions}>
                 <Pressable style={styles.rejectAcceptedBtn} disabled={busy} onPress={() => onRespond('decline')}>
                   <Text style={styles.rejectAcceptedText}>Reject Request</Text>
@@ -291,6 +302,11 @@ function RequestDetailContent({ item, busy, onRespond, onConfirmBooking }: Detai
 export function TeacherRequestDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const numId = Number(id);
+  const markTeacherRequestSeen = useRequestBadgeStore(s => s.markTeacherRequestSeen);
+  React.useEffect(() => {
+    if (id)
+      markTeacherRequestSeen(id);
+  }, [id, markTeacherRequestSeen]);
   const [item, setItem] = React.useState<TeacherDemoRequest | null>(() =>
     SAMPLE_PREVIEW_REQUESTS.find(r => r.id === numId) ?? null,
   );

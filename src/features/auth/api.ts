@@ -144,3 +144,12 @@ export async function setMpinRequest(mpin: string, token: string) {
   );
   return data;
 }
+
+export async function addAppRoleRequest(role: 'teacher' | 'student', token?: string) {
+  const { data } = await client.post<{ added: boolean; role: 'teacher' | 'student'; user: AuthUser }>(
+    '/api/auth/me/add-app-role',
+    { role },
+    token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+  );
+  return data;
+}
