@@ -160,6 +160,13 @@ function ParentAuthenticatedShell() {
           href: null,
         }}
       />
+      <Tabs.Screen
+        name="study-mode"
+        options={{
+          href: null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
     </Tabs>
   );
 }

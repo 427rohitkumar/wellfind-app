@@ -11,6 +11,7 @@ import { Camera, LogOut, Pencil } from '@/components/ui/icons';
 import { Screen } from '@/components/wf';
 import { AppModeSwitcherCard } from '@/features/auth/components/app-mode-switcher-card';
 import { signOut, useAuthStore } from '@/features/auth/use-auth-store';
+import { StudyModeEntryCard } from '@/features/parent/study-mode/study-mode-entry-card';
 import { DEFAULT_PARENT_AVATAR, DEFAULT_STUDENT_AVATAR } from '@/features/teacher/teacher-avatar';
 import { getErrorMessage } from '@/lib/api/client';
 import { getItem, setItem } from '@/lib/storage';
@@ -322,6 +323,8 @@ export function ParentProfileScreen() {
       />
 
       <QuickLocationCard req={req} onChange={() => setEditSection('location')} />
+
+      <StudyModeEntryCard />
 
       <AcademicCard
         req={req}

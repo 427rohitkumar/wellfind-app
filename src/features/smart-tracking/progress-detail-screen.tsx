@@ -32,9 +32,12 @@ import {
   deleteSyllabusChapter,
   deleteSyllabusSubject,
   fetchSmartTrackingOverview,
+  importMasterSyllabus,
   toggleMutualSyllabusCheck,
 } from './api';
 import { AreaLeaderboardCard } from './area-leaderboard-card';
+import { ChapterContentModal } from './chapter-content-modal';
+import { PracticeQuizzesCard } from './chapter-quiz-modal';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -483,6 +486,7 @@ function SubjectDropdownCard({
   onDeleteChapter,
   onDeleteSubject,
   onAddChapter,
+  onReadNotes,
 }: {
   subject: string;
   chapters: SyllabusItem[];
@@ -494,6 +498,7 @@ function SubjectDropdownCard({
   onDeleteChapter: (item: SyllabusItem) => void;
   onDeleteSubject: () => void;
   onAddChapter: () => void;
+  onReadNotes: (item: SyllabusItem) => void;
 }) {
   const done = chapters.filter(c => c.status === 'completed').length;
   const pct = chapters.length > 0 ? Math.round((done / chapters.length) * 100) : 0;
@@ -556,9 +561,25 @@ function SubjectDropdownCard({
                         <Text style={styles.indexNum}>{`${idx + 1}.`}</Text>
                         <View style={{ flex: 1, gap: 2 }}>
                           <View style={styles.chapTitleRow}>
-                            <Text style={[styles.chapTitle, tChecked && styles.chapTitleDone, { flexShrink: 1 }]}>
-                              {item.chapterTitle}
-                            </Text>
+                            <Pressable
+                              style={{ flexShrink: 1 }}
+                              onPress={() => onReadNotes(item)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Read notes for ${item.chapterTitle}`}
+                            >
+                              <Text style={[styles.chapTitle, tChecked && styles.chapTitleDone]}>
+                                {item.chapterTitle}
+                              </Text>
+                            </Pressable>
+                            <Pressable
+                              hitSlop={6}
+                              style={({ pressed }) => [styles.readNotesPill, pressed && { opacity: 0.75 }]}
+                              onPress={() => onReadNotes(item)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Read notes for ${item.chapterTitle}`}
+                            >
+                              <Text style={styles.readNotesPillText}>Notes</Text>
+                            </Pressable>
                             {isTeacher
                               ? (
                                   <Pressable
@@ -655,6 +676,29 @@ function SyllabusDetailBody({
     | null
   >(null);
   const [busy, setBusy] = React.useState(false);
+  const [importing, setImporting] = React.useState(false);
+  const [readingTarget, setReadingTarget] = React.useState<{ subject: string; chapterTitle: string } | null>(null);
+
+  const handleImportMaster = async () => {
+    setImporting(true);
+    try {
+      const res = await importMasterSyllabus(data.tuition.id, {
+        board: data.tuition.board || undefined,
+        studentClass: data.tuition.studentClass || undefined,
+      });
+      showMessage({
+        message: res.message,
+        type: res.importedCount > 0 ? 'success' : 'info',
+      });
+      await onReload();
+    }
+    catch (err) {
+      showMessage({ message: getErrorMessage(err), type: 'danger' });
+    }
+    finally {
+      setImporting(false);
+    }
+  };
 
   const { grouped, subjects } = useGroupedSubjects(data.syllabus.items, data.tests, extraSubjects);
   const totalChap = subjects.reduce((s, k) => s + (grouped[k]?.length ?? 0), 0);
@@ -763,8 +807,23 @@ function SyllabusDetailBody({
                 : null}
               <Text style={styles.emptyTitle}>No subjects added yet</Text>
               <Text style={styles.emptyText}>
-                {isTeacher ? 'Tap + to add subjects you teach for this student.' : 'Your tutor has not added subjects yet.'}
+                {isTeacher ? 'Tap + to add subjects manually, or import the board syllabus in 1 tap.' : 'Your tutor has not added subjects yet.'}
               </Text>
+              {isTeacher
+                ? (
+                    <Pressable
+                      style={({ pressed }) => [styles.importPrimaryBtn, (importing || pressed) && { opacity: 0.85 }]}
+                      disabled={importing}
+                      onPress={() => void handleImportMaster()}
+                      accessibilityRole="button"
+                      accessibilityLabel="Import Board Syllabus"
+                    >
+                      {importing
+                        ? <ActivityIndicator size="small" color="#FFFFFF" />
+                        : <Text style={styles.importPrimaryText}>Import Board Syllabus</Text>}
+                    </Pressable>
+                  )
+                : null}
             </View>
           )
         : (
@@ -772,9 +831,26 @@ function SyllabusDetailBody({
               <View style={styles.overallGraphCard}>
                 <CircularProgressRing percent={overallPct} size={68} stroke={7} />
                 <View style={{ flex: 1, gap: 8 }}>
-                  <View style={{ gap: 1 }}>
-                    <Text style={styles.kpiTitle}>Overall Progress</Text>
-                    <Text style={styles.metaText}>Syllabus completion across subjects</Text>
+                  <View style={styles.kpiTitleRow}>
+                    <View style={{ flex: 1, gap: 1 }}>
+                      <Text style={styles.kpiTitle}>Overall Progress</Text>
+                      <Text style={styles.metaText}>Syllabus completion across subjects</Text>
+                    </View>
+                    {isTeacher
+                      ? (
+                          <Pressable
+                            style={({ pressed }) => [styles.importPillBtn, (importing || pressed) && { opacity: 0.8 }]}
+                            disabled={importing}
+                            onPress={() => void handleImportMaster()}
+                            accessibilityRole="button"
+                            accessibilityLabel="Import Board Syllabus"
+                          >
+                            <Text style={styles.importPillText}>
+                              {importing ? 'Syncing...' : 'Import Board Syllabus'}
+                            </Text>
+                          </Pressable>
+                        )
+                      : null}
                   </View>
                   <View style={styles.kpiPillRow}>
                     <View style={styles.miniKpi}>
@@ -806,6 +882,7 @@ function SyllabusDetailBody({
                   onDeleteChapter={it => setConfirmDelete({ kind: 'chapter', item: it })}
                   onDeleteSubject={() => setConfirmDelete({ kind: 'subject', subject: s })}
                   onAddChapter={() => setChapModalFor(s)}
+                  onReadNotes={it => setReadingTarget({ subject: it.subject || s, chapterTitle: it.chapterTitle })}
                 />
               ))}
             </>
@@ -873,6 +950,13 @@ function SyllabusDetailBody({
           </View>
         </View>
       </Modal>
+      <ChapterContentModal
+        target={readingTarget}
+        demoRequestId={data.tuition.id}
+        board={data.tuition.board || undefined}
+        studentClass={data.tuition.studentClass || undefined}
+        onClose={() => setReadingTarget(null)}
+      />
     </View>
   );
 }
@@ -984,6 +1068,8 @@ function TestsDetailBody({
   return (
     <View style={styles.stack}>
       <AreaLeaderboardCard demoRequestId={data.tuition.id} />
+
+      <PracticeQuizzesCard demoRequestId={data.tuition.id} onCompleted={onReload} />
       {data.tests.length === 0
         ? (
             <View style={styles.emptyHeroCard}>
@@ -1482,6 +1568,26 @@ const styles = StyleSheet.create({
   weakItem: { fontSize: 12, color: '#7F1D1D', fontWeight: '600' },
   emptyHeroCard: { backgroundColor: '#FFFFFF', borderRadius: 18, paddingVertical: 40, paddingHorizontal: 22, borderWidth: 1, borderStyle: 'dashed', borderColor: '#CBD5E1', alignItems: 'center', gap: 10 },
   emptyPlusCircle: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#0F766E', alignItems: 'center', justifyContent: 'center', elevation: 2 },
+  importPrimaryBtn: {
+    marginTop: 8,
+    backgroundColor: '#338A84',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 999,
+    minWidth: 180,
+    alignItems: 'center',
+  },
+  importPrimaryText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  kpiTitleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  importPillBtn: {
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  importPillText: { color: '#0F766E', fontSize: 10.5, fontWeight: '800' },
   emptyTitle: { fontSize: 14.5, fontWeight: '800', color: '#0F172A' },
   emptyText: { fontSize: 12, color: '#64748B', textAlign: 'center' },
   emptySmall: { fontSize: 12, color: '#64748B', paddingVertical: 10, textAlign: 'center' },
@@ -1522,4 +1628,13 @@ const styles = StyleSheet.create({
   tickPillStudentDone: { backgroundColor: '#16A34A', borderColor: '#16A34A' },
   tickPillText: { fontSize: 11, fontWeight: '800', color: '#64748B' },
   tickPillTextDone: { color: '#FFFFFF' },
+  readNotesPill: {
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  readNotesPillText: { fontSize: 10, fontWeight: '800', color: '#0F766E' },
 });

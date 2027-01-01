@@ -400,7 +400,7 @@ export function PhoneOtpForm({
                     <Text style={styles.tagline}>
                       {step === 'phone' && 'Sign in with your phone number, email,\nor Google account.'}
                       {step === 'mpin' && `Enter your 4-digit MPIN for ${normalizedPhone || phone}`}
-                      {step === 'otp' && `Enter the 4-digit OTP sent to ${normalizedPhone || phone}.${otpMode === 'static' ? ' (Use 1234)' : ''}`}
+                      {step === 'otp' && `Enter the 4-digit OTP sent to ${normalizedPhone || phone}.${otpMode === 'static' ? ' (Use\u00A01234)' : ''}`}
                       {step === 'set-mpin' && (
                         mpinConfirmStep
                           ? 'Re-enter your 4-digit MPIN to confirm.'
@@ -434,8 +434,8 @@ export function PhoneOtpForm({
                       ? <ActivityIndicator size="small" color="#0A182E" />
                       : (
                           <View style={styles.buttonInner}>
-                            <Text style={styles.buttonText}>Continue</Text>
-                            <ArrowRight color="#0A182E" width={10} height={16} />
+                            <Text style={[styles.buttonText, (loading || !isValidIdentifier(phone)) && styles.buttonTextDisabled]}>Continue</Text>
+                            <ArrowRight color={(loading || !isValidIdentifier(phone)) ? '#CBD5E1' : '#0A182E'} width={10} height={16} />
                           </View>
                         )}
                   </Pressable>
@@ -541,8 +541,8 @@ export function PhoneOtpForm({
                                 ? <ActivityIndicator size="small" color="#0A182E" />
                                 : (
                                     <View style={styles.intentNextInner}>
-                                      <Text style={styles.intentNextText}>Save MPIN</Text>
-                                      <ArrowRight color="#0A182E" width={10} height={15} />
+                                      <Text style={[styles.intentNextText, (loading || !canSubmit) && styles.buttonTextDisabled]}>Save MPIN</Text>
+                                      <ArrowRight color={(loading || !canSubmit) ? '#CBD5E1' : '#0A182E'} width={10} height={15} />
                                     </View>
                                   )}
                             </Pressable>
@@ -798,7 +798,7 @@ const styles = StyleSheet.create({
     paddingVertical: 28,
     zIndex: 2,
   },
-  scrollContentKeyboard: { justifyContent: 'flex-start', paddingTop: 24, paddingBottom: 110 },
+  scrollContentKeyboard: { justifyContent: 'flex-start', paddingTop: 20, paddingBottom: 180 },
   centerContainer: { width: '100%', maxWidth: 400, alignItems: 'center' },
   heroContainer: { width: '100%', height: 150, marginBottom: 12, alignItems: 'center', justifyContent: 'center' },
   heroContainerCompact: { height: 90, marginBottom: 8 },
@@ -880,7 +880,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 4,
   },
-  buttonDisabled: { opacity: 0.6 },
+  buttonDisabled: { backgroundColor: '#1E3A4C', borderWidth: 1, borderColor: '#33556D' },
+  buttonTextDisabled: { color: '#CBD5E1' },
   buttonPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   buttonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontFamily: 'Inter', fontSize: 17, fontWeight: '700', color: '#0A182E', marginRight: 8 },

@@ -34,24 +34,30 @@ export type MapTeacherItem = {
   reliabilityLabel?: string;
   reviews?: TeacherReviewItem[];
   locality: string | null;
-  latitude: number;
-  longitude: number;
+  latitude?: number;
+  longitude?: number;
   distanceKm: number;
   isExactMatch: boolean;
   activeStudentsCount: number;
   availabilityColor: AvailabilityColor;
+  teachingMode?: 'offline' | 'online' | 'both';
+  matchPercent?: number;
+  subjects?: string | null;
+  board?: string | null;
+  studentClass?: string | null;
 };
 
 export type TeacherMapResponse = {
+  mode?: 'offline' | 'online';
   center: { latitude: number; longitude: number; locality: string | null } | null;
   radiusKm: number;
   requirement: any | null;
   teachers: MapTeacherItem[];
 };
 
-export async function fetchTeacherMap(radiusKm = 2.5) {
+export async function fetchTeacherMap(radiusKm = 2.5, mode: 'offline' | 'online' = 'offline') {
   const { data } = await client.get<TeacherMapResponse>('/api/parent/teachers/map', {
-    params: { radiusKm },
+    params: mode === 'online' ? { mode: 'online' } : { radiusKm, mode: 'offline' },
   });
   return data;
 }

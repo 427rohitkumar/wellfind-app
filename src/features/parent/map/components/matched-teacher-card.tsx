@@ -30,6 +30,18 @@ function compactBudget(raw?: string | null): string | null {
   return s;
 }
 
+function formatExpectedFee(raw?: string | null): string {
+  const s = String(raw ?? '').trim();
+  if (!s)
+    return 'Flexible';
+  if (s.includes('₹'))
+    return s;
+  const plainNum = s.replace(/,/g, '');
+  if (/^\d+$/.test(plainNum))
+    return `₹${Number(plainNum).toLocaleString('en-IN')}`;
+  return s;
+}
+
 export function MatchedTeacherCard({
   teacher,
   isSelected,
@@ -51,7 +63,7 @@ export function MatchedTeacherCard({
     : teacher.matchedMonthlyFee;
   const feeText = feeValue
     ? `₹${feeValue.toLocaleString('en-IN')}/mo`
-    : (teacher.expectedMonthlyFee || 'Flexible');
+    : formatExpectedFee(teacher.expectedMonthlyFee);
   const estLabel = !isConfirmed ? compactBudget(parentBudget) : null;
   const reqBadge = getStatusBadge(existingReq);
   const hasRating = typeof teacher.ratingAvg === 'number' && teacher.ratingAvg > 0;

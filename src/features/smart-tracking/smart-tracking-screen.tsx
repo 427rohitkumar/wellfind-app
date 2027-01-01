@@ -7,6 +7,7 @@ import { showMessage } from 'react-native-flash-message';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft } from '@/components/ui/icons';
 import { Screen } from '@/components/wf';
+import { StudyModeEntryCard } from '@/features/parent/study-mode/study-mode-entry-card';
 import { getErrorMessage } from '@/lib/api/client';
 import { fetchSmartTrackingOverview, updateSmartTrackingEntitlement } from './api';
 import { BasePlanDetailView } from './base-plan-detail-view';
@@ -266,7 +267,14 @@ export function SmartTrackingScreen({ demoRequestId }: { demoRequestId: number }
                   ? <SmartTrackingGateCard demoRequestId={demoRequestId} role={data.role} entitlement={data.entitlement} onUpdated={load} />
                   : <ParentBasePlanView demoRequestId={demoRequestId} data={data} onReload={load} />)
               : tab === 'today'
-                ? <TodayTab data={data} onReload={load} />
+                ? (
+                    <View style={{ gap: 10 }}>
+                      {data.role === 'parent'
+                        ? <StudyModeEntryCard demoRequestId={demoRequestId} />
+                        : null}
+                      <TodayTab data={data} onReload={load} />
+                    </View>
+                  )
                 : tab === 'progress'
                   ? <ProgressTab data={data} onReload={load} />
                   : <FeesTab data={data} onReload={load} />}

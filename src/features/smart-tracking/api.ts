@@ -25,6 +25,8 @@ export type DailySessionItem = {
   teacherRemarks?: string | null;
   homeworkDone?: boolean;
   voiceSummaryUrl?: string | null;
+  sessionMode?: 'offline' | 'online';
+  meetingLink?: string | null;
   attachments?: SmartAttachment[] | null;
 };
 
@@ -195,6 +197,8 @@ export type SmartTrackingOverview = {
     preferredSlot: string;
     agreedMonthlyFee: number;
     saasOptIn: boolean;
+    classMode?: 'offline' | 'online' | 'both';
+    defaultMeetingLink?: string | null;
     classStartedAt: string | null;
     hasStudentLocation: boolean;
     studentCoords?: { latitude: number; longitude: number } | null;
@@ -235,10 +239,41 @@ export async function fetchSmartTrackingOverview(demoRequestId: number, month?: 
   return data;
 }
 
-export async function checkInSession(demoRequestId: number, coords?: { latitude: number; longitude: number }) {
+export async function checkInSession(
+  demoRequestId: number,
+  payload?: {
+    latitude?: number;
+    longitude?: number;
+    sessionMode?: 'offline' | 'online';
+    meetingLink?: string;
+  },
+) {
   const { data } = await client.post<{ message: string; session: DailySessionItem }>(
     `/api/smart-tracking/${demoRequestId}/sessions/check-in`,
-    coords ?? {},
+    payload ?? {},
+  );
+  return data;
+}
+
+export async function updateMeetingLink(
+  demoRequestId: number,
+  payload: {
+    meetingLink: string;
+    scope: 'default' | 'today';
+    classMode?: 'offline' | 'online' | 'both';
+  },
+) {
+  const { data } = await client.patch<{
+    message: string;
+    scope: 'default' | 'today';
+    classMode: 'offline' | 'online' | 'both';
+    defaultMeetingLink: string | null;
+    meetingLink?: string | null;
+    provider: 'google_meet' | 'zoom' | 'teams' | 'other';
+    todaySession?: DailySessionItem | null;
+  }>(
+    `/api/smart-tracking/${demoRequestId}/meeting-link`,
+    payload,
   );
   return data;
 }
@@ -279,6 +314,114 @@ export async function addSyllabusChapter(
   payload: { subject: string; chapterTitle: string; board?: string; studentClass?: string },
 ) {
   const { data } = await client.post(`/api/smart-tracking/${demoRequestId}/syllabus`, payload);
+  return data;
+}
+
+export async function importMasterSyllabus(
+  demoRequestId: number,
+  payload?: { board?: string; studentClass?: string; subject?: string },
+) {
+  const { data } = await client.post<{
+    message: string;
+    importedCount: number;
+    skippedCount: number;
+    totalChapters: number;
+    board: string;
+    studentClass: string;
+  }>(`/api/smart-tracking/${demoRequestId}/syllabus/import-master`, payload ?? {});
+  return data;
+}
+
+export type ChapterNoteItem = {
+  id: number;
+  title: string;
+  intro: string;
+  keyPoints: string[];
+  body: string;
+  videos: Array<{ title: string; videoId: string }>;
+  access: 'public' | 'private';
+};
+
+export type ChapterContentResponse = {
+  chapterTitle: string;
+  subject: string;
+  notes: ChapterNoteItem[];
+};
+
+export async function fetchChapterContent(
+  demoRequestId: number,
+  params: { subject: string; chapterTitle: string; board?: string; studentClass?: string },
+) {
+  const { data } = await client.get<ChapterContentResponse>(
+    `/api/smart-tracking/${demoRequestId}/chapter-content`,
+    { params },
+  );
+  return data;
+}
+
+export type QuizQuestionItem = {
+  id: string;
+  prompt: string;
+  options: string[];
+  marks: number;
+};
+
+export type QuizPaperSummary = {
+  id: number;
+  code: string;
+  title: string;
+  subject: string;
+  chapterTitle: string;
+  questionCount: number;
+  totalMarks: number;
+  durationMinutes: number;
+  questions: QuizQuestionItem[];
+};
+
+export type QuizBreakdownItem = {
+  questionId: string;
+  prompt: string;
+  selectedOption: string;
+  correctAnswer: string;
+  isCorrect: boolean;
+  marks: number;
+  awardedMarks: number;
+};
+
+export type QuizSubmitResult = {
+  message: string;
+  result: {
+    score: number;
+    totalMarks: number;
+    percentage: number;
+    grade: string;
+    isWeakTopic: boolean;
+    correctCount: number;
+    wrongCount: number;
+    breakdown: QuizBreakdownItem[];
+  };
+  test: TestItem;
+};
+
+export async function fetchAvailableQuizzes(
+  demoRequestId: number,
+  params?: { subject?: string; chapterTitle?: string; chapterId?: number },
+) {
+  const { data } = await client.get<{ quizzes: QuizPaperSummary[] }>(
+    `/api/smart-tracking/${demoRequestId}/quizzes`,
+    params ? { params } : undefined,
+  );
+  return data.quizzes ?? [];
+}
+
+export async function submitChapterQuiz(
+  demoRequestId: number,
+  payload: { paperId: number; answers: Array<{ questionId: string; selectedOption: string }> },
+) {
+  const { data } = await client.post<QuizSubmitResult>(
+    `/api/smart-tracking/${demoRequestId}/tests/submit-quiz`,
+    payload,
+  );
   return data;
 }
 

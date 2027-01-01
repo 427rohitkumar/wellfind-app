@@ -7,7 +7,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -275,7 +274,7 @@ function LocationBottomPanel({
         </Text>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
+      <View style={styles.chipsRow}>
         {PRESET_RADII.map((r) => {
           const active = String(radNum) === r;
           return (
@@ -292,7 +291,7 @@ function LocationBottomPanel({
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
 
       <View style={styles.addressBox}>
         <View style={styles.addressDot} />
@@ -402,6 +401,36 @@ function useLocationStepActions(
       setLocating(false);
     }
   };
+
+  React.useEffect(() => {
+    if (Platform.OS === 'web' || locRef.current.locality.trim())
+      return;
+    let active = true;
+    void Location.getForegroundPermissionsAsync()
+      .then(async ({ status }) => {
+        if (!active || status !== 'granted')
+          return;
+        const pos = await getPositionWithFallback();
+        if (!active || !pos)
+          return;
+        const geo = await reverseGeocodeCoords(pos.coords.latitude, pos.coords.longitude);
+        if (!active)
+          return;
+        if (geo.locality || geo.fullAddress) {
+          onLocationChange({
+            ...locRef.current,
+            latitude: pos.coords.latitude.toFixed(6),
+            longitude: pos.coords.longitude.toFixed(6),
+            locality: geo.locality || locRef.current.locality,
+            locationAddress: geo.fullAddress || locRef.current.locationAddress,
+          });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return { locating, resolvingAddress, handlePinMove, handleUseGps };
 }
@@ -530,9 +559,11 @@ const styles = StyleSheet.create({
   radiusTitle: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   radiusValue: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   radiusNum: { color: '#35D0BA', fontSize: 16, fontWeight: '800' },
-  chipsRow: { flexDirection: 'row', gap: 8, paddingRight: 8 },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
-    paddingHorizontal: 13,
+    flexGrow: 1,
+    alignItems: 'center',
+    paddingHorizontal: 8,
     paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,

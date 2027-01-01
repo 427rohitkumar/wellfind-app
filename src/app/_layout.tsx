@@ -18,6 +18,8 @@ import FlashMessage from 'react-native-flash-message';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useThemeConfig } from '@/components/ui/use-theme-config';
+import { AppUpdateModal } from '@/components/wf/app-update-modal';
+import { OfflineScreen } from '@/components/wf/offline-screen';
 import { hydrateAuth } from '@/features/auth/use-auth-store';
 import { LiveNotificationBanner } from '@/features/notifications/live-notification-banner';
 import { usePushNotifications } from '@/features/notifications/use-push-notifications';
@@ -142,6 +144,8 @@ export default function RootLayout() {
         <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
       </Stack>
       <PushNotifications />
+      <AppUpdateModal />
+      <OfflineScreen />
       {!isAppSplashComplete && (
         <SplashScreenView
           isOverlay
@@ -197,6 +201,8 @@ const styles = StyleSheet.create({
   },
   flashToast: {
     borderRadius: 12,
-    marginHorizontal: 12,
+    marginHorizontal: 14,
+    marginTop: 4,
+    paddingVertical: 10,
   },
 });

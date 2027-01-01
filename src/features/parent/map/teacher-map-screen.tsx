@@ -1,5 +1,6 @@
 /* eslint-disable max-lines-per-function */
 import type { DemoRequestItem, MapTeacherItem, OsrmRouteInfo, TeacherMapResponse } from './api';
+import type { DiscoveryMode } from '@/components/wf/online-radar-view';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as React from 'react';
@@ -18,9 +19,10 @@ import {
   View,
 } from 'react-native';
 import { showMessage } from 'react-native-flash-message';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Bell } from '@/components/ui/icons';
+import { DiscoveryModeToggle, OnlineRadarView } from '@/components/wf/online-radar-view';
 import { useAuthStore } from '@/features/auth/use-auth-store';
 import { fetchParentRequirement } from '@/features/parent/onboarding/api';
 import { getErrorMessage } from '@/lib/api/client';
@@ -170,6 +172,7 @@ export function TeacherMapScreen() {
   const { height: windowHeight } = useWindowDimensions();
   const expandedSheetHeight = Math.max(280, Math.round(windowHeight * 0.5));
   const user = useAuthStore.use.user();
+  const [discoveryMode, setDiscoveryMode] = React.useState<DiscoveryMode>('offline');
   const [radiusKm, setRadiusKm] = React.useState(2);
   const [quickFilter, setQuickFilter] = React.useState<QuickFilter>('all');
   const [loading, setLoading] = React.useState(true);
@@ -239,7 +242,7 @@ export function TeacherMapScreen() {
   );
 
   React.useEffect(() => {
-    if (!data?.center || !selected) {
+    if (discoveryMode === 'online' || !data?.center || !selected || selected.latitude == null || selected.longitude == null) {
       setRouteInfo(null);
       return;
     }
@@ -261,13 +264,13 @@ export function TeacherMapScreen() {
     return () => {
       active = false;
     };
-  }, [data?.center, selected]);
+  }, [discoveryMode, data?.center, selected]);
 
-  const loadMap = React.useCallback(async (r: number) => {
+  const loadMap = React.useCallback(async (r: number, mode: DiscoveryMode) => {
     setLoading(true);
     try {
       const [res, reqs] = await Promise.all([
-        fetchTeacherMap(r),
+        fetchTeacherMap(r, mode),
         fetchParentDemoRequests().catch(() => [] as DemoRequestItem[]),
       ]);
       setData(res);
@@ -332,8 +335,8 @@ export function TeacherMapScreen() {
   };
 
   React.useEffect(() => {
-    void loadMap(radiusKm);
-  }, [radiusKm, loadMap]);
+    void loadMap(radiusKm, discoveryMode);
+  }, [radiusKm, discoveryMode, loadMap]);
 
   const filteredTeachers = React.useMemo(() => {
     const list = data?.teachers ?? [];
@@ -360,9 +363,11 @@ export function TeacherMapScreen() {
         <View style={styles.flexOne}>
           <Text style={styles.brand}>Student Portal</Text>
           <Text style={styles.sub} numberOfLines={1}>
-            {data?.center?.locality
-              ? `Near ${data.center.locality} • ~${radiusKm} km by road`
-              : `Within ~${radiusKm} km by road`}
+            {discoveryMode === 'online'
+              ? 'Online Radar • Live Meet / Zoom tutors'
+              : data?.center?.locality
+                ? `Near ${data.center.locality} • ~${radiusKm} km by road`
+                : `Within ~${radiusKm} km by road`}
           </Text>
         </View>
         <Pressable style={styles.bellBtn} onPress={() => router.push('/notifications')} hitSlop={8}>
@@ -370,169 +375,212 @@ export function TeacherMapScreen() {
         </Pressable>
       </View>
 
+      <View style={styles.modeToggleWrap}>
+        <DiscoveryModeToggle mode={discoveryMode} onChange={setDiscoveryMode} />
+      </View>
+
       <View style={styles.contentWrap}>
         {loading
           ? (
               <View style={styles.centerBox}>
                 <ActivityIndicator size="large" color="#0D9488" />
-                <Text style={styles.muted}>Finding verified teachers nearby...</Text>
+                <Text style={styles.muted}>
+                  {discoveryMode === 'online' ? 'Scanning online tutors...' : 'Finding verified teachers nearby...'}
+                </Text>
               </View>
             )
-          : !data?.center
-              ? (
-                  <View style={styles.emptyWrap}>
-                    <View style={styles.emptyCard}>
-                      <Text style={styles.emptyTitle}>Set Your Location & Requirement</Text>
-                      <Text style={styles.emptySub}>
-                        Complete your requirement in the Requirement tab with exact coordinates to view nearby teachers on the map.
-                      </Text>
-                    </View>
+          : discoveryMode === 'offline' && !data?.center
+            ? (
+                <View style={styles.emptyWrap}>
+                  <View style={styles.emptyCard}>
+                    <Text style={styles.emptyTitle}>Set Your Location & Requirement</Text>
+                    <Text style={styles.emptySub}>
+                      Complete your requirement in the Requirement tab with exact coordinates to view nearby teachers on the map.
+                    </Text>
                   </View>
-                )
-              : (
-                  <>
-                    <View style={styles.mapStage}>
-                      <InteractiveStreetMap
-                        center={data.center}
-                        radiusKm={radiusKm}
-                        teachers={filteredTeachers}
-                        selectedId={activeSelected?.id ?? null}
-                        routeCoords={routeInfo?.routeCoords}
-                        centerPinRole={lookingFor === 'self' ? 'student' : 'parent'}
-                        centerAvatarUri={avatarUri}
-                        fullBleed
-                        onSelect={setSelected}
-                      />
+                </View>
+              )
+            : (
+                <>
+                  <View style={styles.mapStage}>
+                    {discoveryMode === 'online'
+                      ? (
+                          <OnlineRadarView
+                            items={filteredTeachers.map(t => ({
+                              id: t.id,
+                              label: t.name,
+                              sublabel: t.primarySubject || undefined,
+                              matchPercent: t.matchPercent ?? (t.isExactMatch ? 95 : 75),
+                              color: (t.matchPercent ?? 0) >= 90 ? '#0F766E' : (t.matchPercent ?? 0) >= 70 ? '#0284C7' : '#64748B',
+                              isExact: t.isExactMatch,
+                            }))}
+                            centerName={user?.name || 'Student'}
+                            centerAvatarUri={avatarUri}
+                            selectedId={activeSelected?.id ?? null}
+                            emptyTitle="No Online Tutors Available"
+                            emptySubtitle="Switch to Nearby Map or check back as Online / Both teachers go live."
+                            onSelect={(id) => {
+                              const hit = filteredTeachers.find(t => t.id === id);
+                              if (hit) {
+                                setSelected(hit);
+                                setPreviewTeacher(hit);
+                              }
+                            }}
+                          />
+                        )
+                      : (
+                          <>
+                            <InteractiveStreetMap
+                              center={data!.center!}
+                              radiusKm={radiusKm}
+                              teachers={filteredTeachers}
+                              selectedId={activeSelected?.id ?? null}
+                              routeCoords={routeInfo?.routeCoords}
+                              centerPinRole={lookingFor === 'self' ? 'student' : 'parent'}
+                              centerAvatarUri={avatarUri}
+                              fullBleed
+                              onSelect={setSelected}
+                            />
 
-                      <MapFilterBar
-                        radiusKm={radiusKm}
-                        quickFilter={quickFilter}
-                        onSelectRadius={setRadiusKm}
-                        onSelectFilter={setQuickFilter}
-                      />
+                            <MapFilterBar
+                              radiusKm={radiusKm}
+                              quickFilter={quickFilter}
+                              onSelectRadius={setRadiusKm}
+                              onSelectFilter={setQuickFilter}
+                            />
 
-                      <View style={styles.floatingLegend}>
-                        <Text style={styles.legendItem}>★ Match</Text>
-                        <Text style={[styles.legendItem, { color: '#16A34A' }]}>● Free</Text>
-                        <Text style={[styles.legendItem, { color: '#CA8A04' }]}>● 1–2</Text>
-                        <Text style={[styles.legendItem, { color: '#DC2626' }]}>● Full</Text>
-                      </View>
-                    </View>
+                            <View style={styles.floatingLegend}>
+                              <Text style={styles.legendItem}>★ Match</Text>
+                              <Text style={[styles.legendItem, { color: '#16A34A' }]}>● Free</Text>
+                              <Text style={[styles.legendItem, { color: '#CA8A04' }]}>● 1–2</Text>
+                              <Text style={[styles.legendItem, { color: '#DC2626' }]}>● Full</Text>
+                            </View>
+                          </>
+                        )}
+                  </View>
 
-                    <Animated.View
-                      style={[
-                        styles.bottomSheet,
-                        data.teachers.length > 0 ? { height: sheetHeightAnim } : undefined,
-                      ]}
-                    >
-                      <View {...panResponder.panHandlers}>
-                        <View style={styles.sheetHandle} />
-                        {filteredTeachers.length > 0
-                          ? (
-                              <View style={styles.sheetHeaderRow}>
-                                <View style={styles.flexOne}>
-                                  <Text style={styles.sheetTitle}>
-                                    {`Top ${filteredTeachers.length} Matched Teacher${filteredTeachers.length > 1 ? 's' : ''}`}
-                                  </Text>
-                                  <Text style={styles.sheetSub} numberOfLines={1}>
-                                    {sheetExpanded
-                                      ? `Scroll to view all • Near ${data.center.locality || 'you'}`
-                                      : `Drag up for all matches • Near ${data.center.locality || 'you'}`}
-                                  </Text>
-                                </View>
-                                <View style={styles.bestMatchPill}>
-                                  <Text style={styles.bestMatchText}>
-                                    {sheetExpanded ? '▼ Collapse' : '▲ Best Match'}
-                                  </Text>
-                                </View>
-                              </View>
-                            )
-                          : null}
-                      </View>
-
+                  <Animated.View
+                    style={[
+                      styles.bottomSheet,
+                      (data?.teachers?.length ?? 0) > 0 ? { height: sheetHeightAnim } : undefined,
+                    ]}
+                  >
+                    <View {...panResponder.panHandlers}>
+                      <View style={styles.sheetHandle} />
                       {filteredTeachers.length > 0
                         ? (
-                            <ScrollView
-                              scrollEnabled={sheetExpanded}
-                              showsVerticalScrollIndicator={sheetExpanded}
-                              contentContainerStyle={styles.sheetBody}
-                            >
-                              {(sheetExpanded ? filteredTeachers : [activeSelected ?? filteredTeachers[0]]).map(t => (
-                                <MatchedTeacherCard
-                                  key={t.id}
-                                  teacher={t}
-                                  isSelected={activeSelected?.id === t.id}
-                                  isBulkSelected={bulkIds.includes(t.id)}
-                                  existingReq={requestForTeacher(t.id)}
-                                  parentBudget={data.requirement?.budgetRange}
-                                  onPress={() => {
-                                    setSelected(t);
-                                    setPreviewTeacher(t);
-                                  }}
-                                />
-                              ))}
-                            </ScrollView>
-                          )
-                        : (
-                            <View style={styles.emptySheet}>
-                              <Text style={styles.emptyTitle}>
-                                {quickFilter === 'all' ? `No Live Teachers in ${radiusKm} km` : 'No Teachers Match This Filter'}
-                              </Text>
-                              <Text style={styles.emptySub}>
-                                {quickFilter === 'all'
-                                  ? 'Tap 3 km above or check back soon as new teachers join nearby.'
-                                  : 'Tap "All" or increase the radius to see more nearby teachers.'}
-                              </Text>
-                            </View>
-                          )}
-
-                      {bulkIds.length > 0
-                        ? (
-                            <View style={styles.bulkBar}>
-                              <Pressable style={styles.bulkClearBtn} onPress={() => setBulkIds([])}>
-                                <Text style={styles.bulkClearText}>Clear</Text>
-                              </Pressable>
-                              <Pressable
-                                style={[styles.bulkSendBtn, bulkBusy && styles.demoBtnDisabled]}
-                                disabled={bulkBusy}
-                                onPress={() => void handleBulkSend()}
-                              >
-                                <Text style={styles.bulkSendText}>
-                                  {bulkBusy
-                                    ? 'Sending...'
-                                    : `Send Demo Request (${bulkIds.length})`}
+                            <View style={styles.sheetHeaderRow}>
+                              <View style={styles.flexOne}>
+                                <Text style={styles.sheetTitle}>
+                                  {`Top ${filteredTeachers.length} Matched Teacher${filteredTeachers.length > 1 ? 's' : ''}`}
                                 </Text>
-                              </Pressable>
+                                <Text style={styles.sheetSub} numberOfLines={1}>
+                                  {discoveryMode === 'online'
+                                    ? (sheetExpanded ? 'Scroll to view all online matches' : 'Drag up for all online matches')
+                                    : sheetExpanded
+                                      ? `Scroll to view all • Near ${data?.center?.locality || 'you'}`
+                                      : `Drag up for all matches • Near ${data?.center?.locality || 'you'}`}
+                                </Text>
+                              </View>
+                              <View style={styles.bestMatchPill}>
+                                <Text style={styles.bestMatchText}>
+                                  {sheetExpanded ? '▼ Collapse' : '▲ Best Match'}
+                                </Text>
+                              </View>
                             </View>
                           )
                         : null}
-                    </Animated.View>
+                    </View>
 
-                    <TeacherPreviewModal
-                      teacher={previewTeacher}
-                      existingReq={previewTeacher ? requestForTeacher(previewTeacher.id) : undefined}
-                      busy={previewTeacher ? requestingId === previewTeacher.id : false}
-                      onClose={() => setPreviewTeacher(null)}
-                      onRequestDemo={(mode) => {
-                        if (previewTeacher)
-                          void handleRequestDemo(previewTeacher.id, mode);
-                      }}
-                      onViewProfile={() => {
-                        const target = previewTeacher;
-                        setPreviewTeacher(null);
-                        if (target) {
-                          router.push({
-                            pathname: '/parent-teacher/[id]',
-                            params: {
-                              id: String(target.id),
-                              teacherJson: JSON.stringify(target),
-                            },
-                          });
-                        }
-                      }}
-                    />
-                  </>
-                )}
+                    {filteredTeachers.length > 0
+                      ? (
+                          <ScrollView
+                            scrollEnabled={sheetExpanded}
+                            showsVerticalScrollIndicator={sheetExpanded}
+                            contentContainerStyle={styles.sheetBody}
+                          >
+                            {(sheetExpanded ? filteredTeachers : [activeSelected ?? filteredTeachers[0]]).map(t => (
+                              <MatchedTeacherCard
+                                key={t.id}
+                                teacher={t}
+                                isSelected={activeSelected?.id === t.id}
+                                isBulkSelected={bulkIds.includes(t.id)}
+                                existingReq={requestForTeacher(t.id)}
+                                parentBudget={data?.requirement?.budgetRange}
+                                onPress={() => {
+                                  setSelected(t);
+                                  setPreviewTeacher(t);
+                                }}
+                              />
+                            ))}
+                          </ScrollView>
+                        )
+                      : (
+                          <View style={styles.emptySheet}>
+                            <Text style={styles.emptyTitle}>
+                              {discoveryMode === 'online'
+                                ? 'No Online Teachers Matched Yet'
+                                : quickFilter === 'all'
+                                  ? `No Live Teachers in ${radiusKm} km`
+                                  : 'No Teachers Match This Filter'}
+                            </Text>
+                            <Text style={styles.emptySub}>
+                              {discoveryMode === 'online'
+                                ? 'Switch to Nearby Map or check back as online tutors go live.'
+                                : quickFilter === 'all'
+                                  ? 'Tap 3 km above or check back soon as new teachers join nearby.'
+                                  : 'Tap "All" or increase the radius to see more nearby teachers.'}
+                            </Text>
+                          </View>
+                        )}
+
+                    {bulkIds.length > 0
+                      ? (
+                          <View style={styles.bulkBar}>
+                            <Pressable style={styles.bulkClearBtn} onPress={() => setBulkIds([])}>
+                              <Text style={styles.bulkClearText}>Clear</Text>
+                            </Pressable>
+                            <Pressable
+                              style={[styles.bulkSendBtn, bulkBusy && styles.demoBtnDisabled]}
+                              disabled={bulkBusy}
+                              onPress={() => void handleBulkSend()}
+                            >
+                              <Text style={styles.bulkSendText}>
+                                {bulkBusy
+                                  ? 'Sending...'
+                                  : `Send Demo Request (${bulkIds.length})`}
+                              </Text>
+                            </Pressable>
+                          </View>
+                        )
+                      : null}
+                  </Animated.View>
+
+                  <TeacherPreviewModal
+                    teacher={previewTeacher}
+                    existingReq={previewTeacher ? requestForTeacher(previewTeacher.id) : undefined}
+                    busy={previewTeacher ? requestingId === previewTeacher.id : false}
+                    onClose={() => setPreviewTeacher(null)}
+                    onRequestDemo={(mode) => {
+                      if (previewTeacher)
+                        void handleRequestDemo(previewTeacher.id, mode);
+                    }}
+                    onViewProfile={() => {
+                      const target = previewTeacher;
+                      setPreviewTeacher(null);
+                      if (target) {
+                        router.push({
+                          pathname: '/parent-teacher/[id]',
+                          params: {
+                            id: String(target.id),
+                            teacherJson: JSON.stringify(target),
+                          },
+                        });
+                      }
+                    }}
+                  />
+                </>
+              )}
       </View>
     </SafeAreaView>
   );
@@ -540,6 +588,7 @@ export function TeacherMapScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#101D36' },
+  modeToggleWrap: { backgroundColor: '#FFFFFF', paddingVertical: 8, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
   contentWrap: { flex: 1, backgroundColor: '#E2E8F0' },
   flexOne: { flex: 1 },
   header: {

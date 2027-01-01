@@ -337,7 +337,11 @@ function StepSubjectsTiming({
           return (
             <Pressable
               key={t.label}
-              style={[styles.timingCard, active && styles.timingCardActive]}
+              style={[
+                styles.timingCard,
+                t.label === 'Flexible' && styles.timingCardFull,
+                active && styles.timingCardActive,
+              ]}
               onPress={() => onTimingChange(t.label)}
             >
               <View style={styles.timingTopRow}>
@@ -762,8 +766,8 @@ function StepFooter({
           ? <ActivityIndicator color="#0A182E" />
           : (
               <View style={styles.nextInner}>
-                <Text style={styles.nextText}>Next Section</Text>
-                <ArrowRight color="#0A182E" width={10} height={15} />
+                <Text style={[styles.nextText, (!canNext || submitting) && styles.nextBtnTextDisabled]}>Next Section</Text>
+                <ArrowRight color={(!canNext || submitting) ? '#CBD5E1' : '#0A182E'} width={10} height={15} />
               </View>
             )}
       </Pressable>
@@ -1074,7 +1078,7 @@ const styles = StyleSheet.create({
   groupCardSub: { fontSize: 11, color: '#94A3B8' },
   classGroupChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   groupClassChip: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
@@ -1234,6 +1238,7 @@ const styles = StyleSheet.create({
     borderColor: '#1E293B',
     backgroundColor: '#101D36',
   },
+  timingCardFull: { width: '100%' },
   timingCardActive: { borderColor: '#35D0BA', backgroundColor: 'rgba(53, 208, 186, 0.12)' },
   timingTopRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   timingLabel: { fontSize: 13.5, fontWeight: '800', color: '#E2E8F0' },
@@ -1289,7 +1294,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  nextBtnDisabled: { opacity: 0.4 },
+  nextBtnDisabled: { backgroundColor: '#1E3A4C', borderWidth: 1, borderColor: '#33556D' },
+  nextBtnTextDisabled: { color: '#CBD5E1' },
   nextInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nextText: { color: '#0A182E', fontSize: 14, fontWeight: '800' },
 });

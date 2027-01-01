@@ -1,5 +1,5 @@
 /* eslint-disable max-lines-per-function */
-import type { TeachingScheduleType } from './api';
+import type { TeachingModeType, TeachingScheduleType } from './api';
 import type { ClassScheduleMap, FeeMatrixMap } from './components/class-fee-matrix';
 import { StatusBar } from 'expo-status-bar';
 import * as React from 'react';
@@ -40,6 +40,12 @@ const STEPS = [
   { key: 'other', short: 'Fees & Timing', title: 'Fees & Timing', subtitle: 'Set your weekly schedule and class & board-wise monthly fees.' },
   { key: 'location', short: 'Location', title: 'Current Live Location', subtitle: 'Capture your live GPS location so nearby parents can find you.' },
 ] as const;
+
+const TEACHING_MODE_OPTIONS: ReadonlyArray<{ key: TeachingModeType; label: string; hint: string }> = [
+  { key: 'offline', label: 'Offline Only', hint: 'Home tuition visits' },
+  { key: 'online', label: 'Online Only', hint: 'Meet / Zoom classes' },
+  { key: 'both', label: 'Both (Online + Offline)', hint: 'Flexible mode' },
+];
 
 const CLASS_QUICK_GROUPS = [
   { label: 'Nursery – UKG', items: ['Nursery', 'LKG', 'UKG'] },
@@ -132,6 +138,7 @@ export function TeacherOnboardingScreen({ onComplete }: { onComplete?: () => voi
 
   const [availability, setAvailability] = React.useState('Flexible');
   const [teachingSchedule, setTeachingSchedule] = React.useState<TeachingScheduleType>('mon_sat');
+  const [teachingMode, setTeachingMode] = React.useState<TeachingModeType>('offline');
   const [classSchedules, setClassSchedules] = React.useState<ClassScheduleMap>({});
   const [feeMatrix, setFeeMatrix] = React.useState<FeeMatrixMap>({});
   const [sampleVideoUrl, setSampleVideoUrl] = React.useState('');
@@ -182,6 +189,8 @@ export function TeacherOnboardingScreen({ onComplete }: { onComplete?: () => voi
           setAvailability(profile.availability);
         if (profile.teachingSchedule)
           setTeachingSchedule(profile.teachingSchedule);
+        if (profile.teachingMode === 'online' || profile.teachingMode === 'both' || profile.teachingMode === 'offline')
+          setTeachingMode(profile.teachingMode);
         if (Array.isArray(profile.classFeeMatrix) && profile.classFeeMatrix.length > 0) {
           const map: FeeMatrixMap = {};
           for (const row of profile.classFeeMatrix) {
@@ -260,6 +269,7 @@ export function TeacherOnboardingScreen({ onComplete }: { onComplete?: () => voi
         availability,
         expectedMonthlyFee,
         teachingSchedule,
+        teachingMode,
         classFeeMatrix,
         sampleVideoUrl: sampleVideoUrl.trim() || undefined,
         teachingHighlight: teachingHighlight.trim() || undefined,
@@ -299,6 +309,7 @@ export function TeacherOnboardingScreen({ onComplete }: { onComplete?: () => voi
               <LocationStepView
                 location={location}
                 radiusKm={radiusKm}
+                radiusTitle={teachingMode === 'online' ? 'Home-Visit Distance (Optional for Online)' : undefined}
                 submitting={submitting}
                 onLocationChange={setLocation}
                 onRadiusChange={setRadiusKm}
@@ -454,6 +465,41 @@ export function TeacherOnboardingScreen({ onComplete }: { onComplete?: () => voi
                     <View style={styles.formBlock}>
                       <View style={styles.sectionGroup}>
                         <Text style={styles.fieldLabel}>
+                          Teaching Mode
+                          <Text style={styles.asterisk}> *</Text>
+                        </Text>
+                        <View style={styles.modeGrid}>
+                          {TEACHING_MODE_OPTIONS.map((opt) => {
+                            const active = teachingMode === opt.key;
+                            return (
+                              <Pressable
+                                key={opt.key}
+                                style={[styles.modeCard, active && styles.modeCardActive]}
+                                onPress={() => setTeachingMode(opt.key)}
+                              >
+                                <Text style={[styles.modeTitle, active && styles.modeTitleActive]}>
+                                  {opt.label}
+                                </Text>
+                                <Text style={[styles.modeHint, active && styles.modeHintActive]}>
+                                  {opt.hint}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                        {teachingMode === 'online'
+                          ? (
+                              <Text style={styles.onlineNoteText}>
+                                Online Only selected — exact home-visit travel distance is optional on the next step.
+                              </Text>
+                            )
+                          : null}
+                      </View>
+
+                      <View style={styles.sectionDivider} />
+
+                      <View style={styles.sectionGroup}>
+                        <Text style={styles.fieldLabel}>
                           Weekly Class Schedule (All Classes)
                           <Text style={styles.asterisk}> *</Text>
                         </Text>
@@ -556,8 +602,8 @@ export function TeacherOnboardingScreen({ onComplete }: { onComplete?: () => voi
                       ? <ActivityIndicator color="#0A182E" />
                       : (
                           <View style={styles.nextBtnInner}>
-                            <Text style={styles.nextBtnText}>Next Section</Text>
-                            <ArrowRight color="#0A182E" width={10} height={15} />
+                            <Text style={[styles.nextBtnText, (!canNext || submitting) && styles.nextBtnTextDisabled]}>Next Section</Text>
+                            <ArrowRight color={(!canNext || submitting) ? '#CBD5E1' : '#0A182E'} width={10} height={15} />
                           </View>
                         )}
                   </Pressable>
@@ -672,6 +718,34 @@ const styles = StyleSheet.create({
   boardText: { color: '#CBD5E1', fontSize: 12, fontWeight: '600' },
   boardTextActive: { color: '#35D0BA' },
   sectionGroup: { gap: 8 },
+  modeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  modeCard: {
+    flexGrow: 1,
+    minWidth: '30%',
+    paddingVertical: 10,
+    paddingHorizontal: 11,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#2B416D',
+    backgroundColor: '#172848',
+    gap: 2,
+  },
+  modeCardActive: { borderColor: '#35D0BA', backgroundColor: '#0E4C53' },
+  modeTitle: { fontSize: 12, fontWeight: '700', color: '#E2E8F0' },
+  modeTitleActive: { color: '#35D0BA' },
+  modeHint: { fontSize: 10, color: '#94A3B8', fontWeight: '500' },
+  modeHintActive: { color: '#CCFBF1' },
+  onlineNoteText: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: '#35D0BA',
+    backgroundColor: 'rgba(53, 208, 186, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(53, 208, 186, 0.28)',
+    borderRadius: 10,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
   sectionDivider: { height: 1, backgroundColor: '#1E2F4D', marginVertical: 4 },
   helperText: { fontSize: 11, color: '#94A3B8', marginTop: -2, marginBottom: 2 },
   scheduleGrid: { flexDirection: 'row', gap: 8, paddingRight: 12 },
@@ -727,7 +801,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  nextBtnDisabled: { opacity: 0.5 },
+  nextBtnDisabled: { backgroundColor: '#1E3A4C', borderWidth: 1, borderColor: '#33556D' },
+  nextBtnTextDisabled: { color: '#CBD5E1' },
   nextBtnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nextBtnText: { color: '#0A182E', fontSize: 14, fontWeight: '800' },
 });

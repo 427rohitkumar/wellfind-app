@@ -1,9 +1,25 @@
-import type { TeacherOnboardingProfile } from '../onboarding/api';
+import type { TeacherOnboardingProfile, TeachingModeType } from '../onboarding/api';
 import * as React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { showMessage } from 'react-native-flash-message';
 
 import { Badge, Card } from '@/components/wf';
-import { fetchTeacherOnboarding } from '../onboarding/api';
+import { getErrorMessage } from '@/lib/api/client';
+import { fetchTeacherOnboarding, saveTeacherOnboarding } from '../onboarding/api';
+
+const TEACHING_MODES: ReadonlyArray<{ key: TeachingModeType; label: string }> = [
+  { key: 'offline', label: 'Offline Only' },
+  { key: 'online', label: 'Online Only' },
+  { key: 'both', label: 'Both (Online + Offline)' },
+];
+
+function formatTeachingMode(val?: TeachingModeType) {
+  if (val === 'online')
+    return 'Online Only';
+  if (val === 'both')
+    return 'Both (Online + Offline)';
+  return 'Offline Only';
+}
 
 function formatSchedule(val?: string) {
   if (val === 'mon_fri')
@@ -54,11 +70,39 @@ function ChipList({ items, tone = 'teal' }: { items: string[]; tone?: 'teal' | '
   );
 }
 
-export function TeachingOverviewCard({ profile }: { profile: TeacherOnboardingProfile }) {
+export function TeachingOverviewCard({
+  profile,
+  onProfileUpdated,
+}: {
+  profile: TeacherOnboardingProfile;
+  onProfileUpdated?: (next: TeacherOnboardingProfile) => void;
+}) {
   const subjects = splitCsv(profile.primarySubject);
   const classes = splitCsv(profile.classLevels);
   const boards = splitCsv(profile.boards);
   const fees = Array.isArray(profile.classFeeMatrix) ? profile.classFeeMatrix : [];
+  const [editingMode, setEditingMode] = React.useState(false);
+  const [savingMode, setSavingMode] = React.useState(false);
+
+  const handleSelectMode = async (nextMode: TeachingModeType) => {
+    if (nextMode === (profile.teachingMode ?? 'offline')) {
+      setEditingMode(false);
+      return;
+    }
+    setSavingMode(true);
+    try {
+      const res = await saveTeacherOnboarding({ ...profile, teachingMode: nextMode });
+      onProfileUpdated?.(res.profile ?? { ...profile, teachingMode: nextMode });
+      setEditingMode(false);
+      showMessage({ message: `Teaching mode set to ${formatTeachingMode(nextMode)}.`, type: 'success' });
+    }
+    catch (err) {
+      showMessage({ message: getErrorMessage(err), type: 'danger' });
+    }
+    finally {
+      setSavingMode(false);
+    }
+  };
 
   return (
     <Card>
@@ -81,6 +125,43 @@ export function TeachingOverviewCard({ profile }: { profile: TeacherOnboardingPr
       <View style={styles.infoRow}>
         <Text style={styles.infoLabel}>Weekly Schedule</Text>
         <Text style={styles.infoValue}>{formatSchedule(profile.teachingSchedule)}</Text>
+      </View>
+      <View style={styles.modeSection}>
+        <View style={styles.modeHeaderRow}>
+          <Text style={styles.infoLabel}>Teaching Mode</Text>
+          <View style={styles.modeRightRow}>
+            <Text style={[styles.infoValue, { color: '#338A84' }]}>{formatTeachingMode(profile.teachingMode)}</Text>
+            <Pressable
+              style={styles.modeEditBtn}
+              onPress={() => setEditingMode(v => !v)}
+              hitSlop={6}
+            >
+              <Text style={styles.modeEditText}>{editingMode ? 'Done' : 'Edit'}</Text>
+            </Pressable>
+          </View>
+        </View>
+        {editingMode
+          ? (
+              <View style={styles.modeEditWrap}>
+                {TEACHING_MODES.map((m) => {
+                  const active = (profile.teachingMode ?? 'offline') === m.key;
+                  return (
+                    <Pressable
+                      key={m.key}
+                      disabled={savingMode}
+                      style={[styles.modePill, active && styles.modePillActive, savingMode && { opacity: 0.6 }]}
+                      onPress={() => void handleSelectMode(m.key)}
+                    >
+                      <Text style={[styles.modePillText, active && styles.modePillTextActive]}>{m.label}</Text>
+                    </Pressable>
+                  );
+                })}
+                {(profile.teachingMode ?? 'offline') === 'online'
+                  ? <Text style={styles.modeOnlineHint}>Exact home-visit distance is optional in Online Only mode.</Text>
+                  : null}
+              </View>
+            )
+          : null}
       </View>
       {profile.availability
         ? (
@@ -199,7 +280,7 @@ export function TeacherTeachingProfileSection({
 
   return (
     <View style={styles.stack}>
-      <TeachingOverviewCard profile={profile} />
+      <TeachingOverviewCard profile={profile} onProfileUpdated={setProfile} />
       <LocationDetailsCard profile={profile} />
     </View>
   );
@@ -227,6 +308,17 @@ const styles = StyleSheet.create({
   },
   infoLabel: { fontSize: 13, color: '#64748B', fontWeight: '500' },
   infoValue: { fontSize: 13, color: '#0F172A', fontWeight: '700', textAlign: 'right', flexShrink: 1 },
+  modeSection: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F1F5F9', gap: 8 },
+  modeHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  modeRightRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  modeEditBtn: { backgroundColor: '#F0FDFA', borderWidth: 1, borderColor: '#99F6E4', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
+  modeEditText: { fontSize: 11, fontWeight: '700', color: '#338A84' },
+  modeEditWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  modePill: { backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  modePillActive: { backgroundColor: '#338A84', borderColor: '#338A84' },
+  modePillText: { fontSize: 11.5, fontWeight: '700', color: '#334155' },
+  modePillTextActive: { color: '#FFFFFF' },
+  modeOnlineHint: { width: '100%', fontSize: 11, color: '#0F766E', fontWeight: '600', marginTop: 2 },
   chipSection: { paddingTop: 10, gap: 6 },
   sectionLabel: { fontSize: 12, fontWeight: '700', color: '#475569' },
   emptyVal: { fontSize: 13, color: '#94A3B8' },

@@ -13,6 +13,7 @@ import { checkInSession, checkOutSession, createScheduleRequest, sendDelayAlert,
 import { ClassTimingModal, formatMinutesLabel, parseClassSlot } from './class-timing-modal';
 import { buildSessionSpeechText, ListenButton } from './listen-button';
 import { MonthlyScheduleCalendarModal } from './monthly-schedule-calendar';
+import { isValidHttpsMeetingUrl, OnlineClassLinkModal, OnlineClassRow, VideoIcon } from './online-class-card';
 
 const FOCUS_OPTIONS: Array<{ key: 'high' | 'medium' | 'needs_attention'; label: string; color: string; bg: string }> = [
   { key: 'high', label: 'High Focus', color: '#15803D', bg: '#DCFCE7' },
@@ -643,7 +644,40 @@ export function TodayTab({
   const [delaySent, setDelaySent] = React.useState<number | null>(null);
   const [pendingDelayMin, setPendingDelayMin] = React.useState<10 | 15 | 20 | null>(null);
   const [confirmPunchInOpen, setConfirmPunchInOpen] = React.useState(false);
+  const [linkModalOpen, setLinkModalOpen] = React.useState(false);
+  const [todayOverrideLink, setTodayOverrideLink] = React.useState<string | null>(null);
   const isCompletedToday = data.todaySession?.status === 'completed';
+
+  const sessionTodayLink = data.todaySession?.meetingLink || active?.meetingLink || null;
+  const activeMeetingLink = todayOverrideLink || sessionTodayLink || data.tuition.defaultMeetingLink || null;
+  const hasValidMeetingLink = Boolean(activeMeetingLink && isValidHttpsMeetingUrl(activeMeetingLink));
+  const isUsingDefaultLink = !todayOverrideLink && !sessionTodayLink && Boolean(data.tuition.defaultMeetingLink);
+  const isOnlineReady = hasValidMeetingLink || data.tuition.classMode === 'online' || active?.sessionMode === 'online';
+
+  const handleStartOnlineClass = async () => {
+    if (!activeMeetingLink || !isValidHttpsMeetingUrl(activeMeetingLink)) {
+      setLinkModalOpen(true);
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await checkInSession(data.tuition.id, {
+        sessionMode: 'online',
+        meetingLink: activeMeetingLink,
+      });
+      showMessage({ message: res.message || 'Online class started!', type: 'success' });
+      void Linking.openURL(activeMeetingLink).catch(() => {
+        showMessage({ message: 'Unable to open meeting link on this device.', type: 'danger' });
+      });
+      await onReload();
+    }
+    catch (err) {
+      showMessage({ message: getErrorMessage(err), type: 'danger' });
+    }
+    finally {
+      setBusy(false);
+    }
+  };
 
   const handleStartClass = async () => {
     setBusy(true);
@@ -829,6 +863,13 @@ export function TodayTab({
           </View>
         </View>
 
+        <OnlineClassRow
+          isTeacher={isTeacher}
+          activeLink={activeMeetingLink}
+          isDefaultLink={isUsingDefaultLink}
+          onEditPress={() => setLinkModalOpen(true)}
+        />
+
         {active
           ? (
               <View style={styles.liveBox}>
@@ -839,6 +880,20 @@ export function TodayTab({
                   isTeacher={isTeacher}
                   studentName={data.tuition.studentName}
                 />
+                {isTeacher && hasValidMeetingLink
+                  ? (
+                      <Pressable
+                        style={({ pressed }) => [styles.joinActiveBtn, pressed && { opacity: 0.9 }]}
+                        onPress={() => {
+                          if (activeMeetingLink)
+                            void Linking.openURL(activeMeetingLink).catch(() => undefined);
+                        }}
+                      >
+                        <VideoIcon color="#FFFFFF" size={17} />
+                        <Text style={styles.joinActiveBtnText}>Join Class</Text>
+                      </Pressable>
+                    )
+                  : null}
                 {isTeacher
                   ? (
                       <Pressable style={({ pressed }) => [styles.endBtn, pressed && { opacity: 0.9 }]} onPress={() => setLogOpen(true)}>
@@ -852,6 +907,24 @@ export function TodayTab({
           : isTeacher
             ? (
                 <>
+                  {isOnlineReady && !isCompletedToday
+                    ? (
+                        <Pressable
+                          style={({ pressed }) => [
+                            styles.onlineStartBtn,
+                            busy && { opacity: 0.6 },
+                            pressed && { opacity: 0.9 },
+                          ]}
+                          disabled={busy}
+                          onPress={() => void handleStartOnlineClass()}
+                        >
+                          <VideoIcon color="#FFFFFF" size={18} />
+                          <Text style={styles.onlineStartBtnText}>
+                            {busy ? 'Starting...' : hasValidMeetingLink ? 'Start Online Class' : 'Set Link & Start Online Class'}
+                          </Text>
+                        </Pressable>
+                      )
+                    : null}
                   <Pressable
                     style={({ pressed }) => [
                       styles.startBtn,
@@ -1381,6 +1454,15 @@ export function TodayTab({
         onPickDay={handlePickDay}
         onClose={() => setMonthOpen(false)}
       />
+
+      <OnlineClassLinkModal
+        visible={linkModalOpen}
+        demoRequestId={data.tuition.id}
+        initialLink={activeMeetingLink}
+        onSavedTodayLink={setTodayOverrideLink}
+        onSaved={onReload}
+        onClose={() => setLinkModalOpen(false)}
+      />
     </View>
   );
 }
@@ -1449,6 +1531,10 @@ const styles = StyleSheet.create({
   startBtnSubCompleted: { color: '#166534' },
   endBtn: { flexDirection: 'row', gap: 8, backgroundColor: '#DC2626', borderRadius: 14, paddingVertical: 13, alignItems: 'center', justifyContent: 'center', elevation: 2 },
   endBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  onlineStartBtn: { flexDirection: 'row', gap: 8, backgroundColor: '#338A84', borderRadius: 14, paddingVertical: 13, alignItems: 'center', justifyContent: 'center', elevation: 2 },
+  onlineStartBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  joinActiveBtn: { flexDirection: 'row', gap: 8, backgroundColor: '#338A84', borderRadius: 12, paddingVertical: 11, alignItems: 'center', justifyContent: 'center' },
+  joinActiveBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' },
   parentNote: { fontSize: 12.5, color: '#475569', lineHeight: 18 },
   dayChip: { width: 58, borderRadius: 12, paddingVertical: 8, alignItems: 'center', backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', gap: 2, overflow: 'hidden', position: 'relative' },
   dayChipToday: { borderColor: '#0D9488', borderWidth: 2, backgroundColor: '#F0FDFA' },

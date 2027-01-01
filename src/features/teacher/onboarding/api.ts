@@ -7,6 +7,7 @@ export type ClassFeeEntry = {
 };
 
 export type TeachingScheduleType = 'mon_fri' | 'mon_sat' | 'mon_sun' | 'alternate';
+export type TeachingModeType = 'offline' | 'online' | 'both';
 
 export type TeacherKycState = {
   status?: 'not_submitted' | 'pending_review' | 'verified' | 'rejected';
@@ -29,6 +30,7 @@ export type TeacherOnboardingProfile = {
   availability?: string;
   expectedMonthlyFee?: string;
   teachingSchedule?: TeachingScheduleType;
+  teachingMode?: TeachingModeType;
   classFeeMatrix?: ClassFeeEntry[];
   saasOptIn?: boolean;
   saasAddonFee?: number;
@@ -106,8 +108,8 @@ export async function uploadTeacherKycDoc(
 
 export type ParentPopulationPin = {
   id: number;
-  latitude: number;
-  longitude: number;
+  latitude?: number;
+  longitude?: number;
   dotColor: 'green' | 'orange' | 'red';
   assignedAt?: string | null;
   requesterType: 'Parent' | 'Student';
@@ -118,6 +120,8 @@ export type ParentPopulationPin = {
   budgetRange: string;
   locality: string;
   distanceKm: number;
+  matchPercent?: number;
+  teachingMode?: TeachingModeType;
   canRequest?: boolean;
   existingRequest?: {
     id: number;
@@ -139,12 +143,13 @@ export async function sendTeacherDemoRequest(input: {
 }
 
 export type TeacherAreaOverview = {
-  center: { latitude: number; longitude: number; locality: string; radiusKm: number };
+  mode?: 'offline' | 'online';
+  center: { latitude?: number; longitude?: number; locality: string; radiusKm: number };
   activeParentsCount: number;
   nearbyTeachersCount: number;
   demandLevel: 'Low' | 'Medium' | 'High';
   parentPins: ParentPopulationPin[];
-  teacherPins: Array<{ latitude: number; longitude: number; name: string }>;
+  teacherPins: Array<{ latitude?: number; longitude?: number; name: string }>;
   topNearbyTeachers: Array<{
     id: number;
     name: string;
@@ -154,7 +159,9 @@ export type TeacherAreaOverview = {
   }>;
 };
 
-export async function fetchTeacherAreaOverview() {
-  const { data } = await client.get<TeacherAreaOverview>('/api/teachers/me/area-overview');
+export async function fetchTeacherAreaOverview(mode: 'offline' | 'online' = 'offline') {
+  const { data } = await client.get<TeacherAreaOverview>('/api/teachers/me/area-overview', {
+    params: { mode },
+  });
   return data;
 }

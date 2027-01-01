@@ -108,7 +108,7 @@ export function getBudgetOptionsForClassAndBoard(studentClass: string, board: st
 export const TIMING_OPTIONS = [
   { label: 'Morning', detail: '6:30 AM – 8 AM' },
   { label: 'Afternoon', detail: '2 PM – 5 PM' },
-  { label: 'Evening', detail: 'After 5 PM' },
+  { label: 'Evening', detail: '5 PM – 6 PM' },
   { label: 'Late evening', detail: '6 PM – 8 PM' },
   { label: 'Flexible', detail: 'Mutually agreed' },
 ] as const;

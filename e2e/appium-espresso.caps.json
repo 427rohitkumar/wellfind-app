@@ -1,0 +1,16 @@
+{
+  "platformName": "Android",
+  "appium:automationName": "Espresso",
+  "appium:deviceName": "emulator-5554",
+  "appium:udid": "emulator-5554",
+  "appium:appPackage": "com.wellfind.academic",
+  "appium:appActivity": ".MainActivity",
+  "appium:disableWindowAnimation": true,
+  "appium:autoGrantPermissions": true,
+  "appium:noReset": true,
+  "appium:skipUnlock": true,
+  "appium:forceEspressoRebuild": false,
+  "appium:espressoBuildConfig": "{\"additionalAppDependencies\":[],\"toolsVersions\":{\"compileSdk\":35}}",
+  "appium:showGradleLog": false,
+  "appium:newCommandTimeout": 180
+}
