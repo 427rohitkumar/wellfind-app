@@ -1,12 +1,21 @@
 import type { ParentPopulationPin, TeacherAreaOverview } from '../onboarding/api';
 import * as React from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { WebView } from 'react-native-webview';
 import { OSM_TILE_URL } from '@/components/wf/leaflet-map-shell';
 import { UNVERIFY_TICK_ICON, useInlinedAssetUri, useInlinedDefaultTeacherAvatar, VERIFY_TICK_ICON } from '../teacher-avatar';
 import { NearbyStudentsSheet, NearbyTeachersSheet } from './nearby-students-sheet';
 import { ParentDotDetailModal } from './parent-dot-detail-modal';
+
+function RefreshIcon({ color = '#0F766E' }: { color?: string }) {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M21 12a9 9 0 1 1-2.64-6.36" />
+      <Path d="M21 3v6h-6" />
+    </Svg>
+  );
+}
 
 function ParentsGroupIcon() {
   return (
@@ -353,6 +362,8 @@ export function AreaMapCard({
   fullScreenMap = false,
   onMapTouchChange,
   onRequestSent,
+  onRefresh,
+  refreshing = false,
 }: {
   overview: TeacherAreaOverview;
   teacherName: string;
@@ -367,6 +378,8 @@ export function AreaMapCard({
   fullScreenMap?: boolean;
   onMapTouchChange?: (touching: boolean) => void;
   onRequestSent?: () => void;
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }) {
   const [selectedPin, setSelectedPin] = React.useState<ParentPopulationPin | null>(null);
   const [sheetOpen, setSheetOpen] = React.useState(false);
@@ -420,6 +433,20 @@ export function AreaMapCard({
                 />
               </View>
             )}
+        {onRefresh
+          ? (
+              <Pressable
+                style={styles.mapRefreshBtn}
+                onPress={onRefresh}
+                disabled={refreshing}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Refresh map"
+              >
+                {refreshing ? <ActivityIndicator size="small" color="#0F766E" /> : <RefreshIcon />}
+              </Pressable>
+            )
+          : null}
         {unverifiedBanner
           ? (
               <View style={styles.unverifiedOverlay}>
@@ -623,4 +650,23 @@ const styles = StyleSheet.create({
   legendDot: { width: 9, height: 9, borderRadius: 999 },
   legendTxt: { fontSize: 11, fontWeight: '700', color: '#334155' },
   legendHint: { marginLeft: 'auto', fontSize: 10.5, fontWeight: '600', color: '#64748B' },
+  mapRefreshBtn: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 4,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.16,
+    shadowRadius: 4,
+    zIndex: 10,
+  },
 });

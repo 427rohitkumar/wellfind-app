@@ -1,4 +1,5 @@
 import type { DemoRequestItem } from '../map/api';
+import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as React from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -43,54 +44,138 @@ function AcceptedActions({
   onConfirmFee: () => void;
   onOpenTutor: () => void;
 }) {
-  return (
-    <View style={styles.actionsWrap}>
-      {teacherMobile
-        ? (
-            <Pressable style={styles.callBtn} onPress={() => callTeacherPhone(teacherMobile)}>
-              <Phone size={14} color="#FFFFFF" />
-              <Text style={styles.callBtnText}>{`Call (${teacherMobile})`}</Text>
-            </Pressable>
-          )
-        : null}
-      {booking === 'none'
-        ? (
-            <Pressable style={[styles.bookBtn, busy && styles.btnDisabled]} disabled={busy} onPress={onBook}>
-              <Text style={styles.bookBtnText}>{busy ? 'Booking...' : 'Book Teacher'}</Text>
-            </Pressable>
-          )
-        : booking === 'parent_booked'
+  if (booking === 'none') {
+    return (
+      <View style={styles.acceptedRow}>
+        {teacherMobile
           ? (
-              <View style={styles.waitingPill}>
-                <Text style={styles.waitingText}>Waiting for Teacher Confirmation</Text>
-              </View>
+              <Pressable
+                style={({ pressed }) => [styles.callOutlineBtn, pressed && { opacity: 0.85 }]}
+                onPress={(e) => {
+                  e.stopPropagation();
+                  callTeacherPhone(teacherMobile);
+                }}
+              >
+                <Phone size={15} color="#0F766E" />
+                <Text style={styles.callOutlineText}>Call Tutor</Text>
+              </Pressable>
             )
-          : booking === 'confirmed'
-            ? (
-                <>
-                  {agreedMonthlyFee && !parentFeeConfirmed
+          : null}
+        <Pressable
+          style={({ pressed }) => [styles.bookBtnFlex, busy && styles.btnDisabled, pressed && { opacity: 0.9 }]}
+          disabled={busy}
+          onPress={(e) => {
+            e.stopPropagation();
+            onBook();
+          }}
+        >
+          <Text style={styles.bookBtnText}>{busy ? 'Booking...' : 'Book Teacher'}</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  if (booking === 'parent_booked') {
+    return (
+      <View style={styles.actionsWrap}>
+        <View style={styles.waitingPill}>
+          <Text style={styles.waitingText}>Waiting for Teacher Confirmation</Text>
+        </View>
+        {teacherMobile
+          ? (
+              <Pressable
+                style={styles.callOutlineFullBtn}
+                onPress={(e) => {
+                  e.stopPropagation();
+                  callTeacherPhone(teacherMobile);
+                }}
+              >
+                <Phone size={14} color="#0F766E" />
+                <Text style={styles.callOutlineText}>{`Call (${teacherMobile})`}</Text>
+              </Pressable>
+            )
+          : null}
+      </View>
+    );
+  }
+
+  if (booking === 'confirmed') {
+    const needsFeeConfirm = Boolean(agreedMonthlyFee && !parentFeeConfirmed);
+    return (
+      <View style={styles.actionsWrap}>
+        {needsFeeConfirm
+          ? (
+              <View style={styles.feeConfirmBox}>
+                <View style={styles.feeConfirmTextCol}>
+                  <Text style={styles.feeConfirmLabel}>FINAL MONTHLY FEE</Text>
+                  <Text style={styles.feeConfirmAmount}>{`₹${agreedMonthlyFee!.toLocaleString('en-IN')}/mo`}</Text>
+                </View>
+                <View style={styles.feeConfirmBtnRow}>
+                  {teacherMobile
                     ? (
-                        <Pressable style={[styles.acceptBtn, busy && styles.btnDisabled]} disabled={busy} onPress={onConfirmFee}>
-                          <Text style={styles.acceptBtnText}>
-                            {busy ? 'Confirming...' : `Confirm Deal Fee (₹${agreedMonthlyFee.toLocaleString('en-IN')}/mo)`}
-                          </Text>
+                        <Pressable
+                          style={styles.callIconSquare}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            callTeacherPhone(teacherMobile);
+                          }}
+                          accessibilityLabel="Call tutor"
+                        >
+                          <Phone size={16} color="#0F766E" />
                         </Pressable>
                       )
                     : null}
-                  <Pressable style={styles.confirmedPill} onPress={onOpenTutor}>
-                    <Text style={styles.confirmedText}>
-                      {agreedMonthlyFee
-                        ? `Confirmed • ₹${agreedMonthlyFee.toLocaleString('en-IN')}/mo${parentFeeConfirmed ? ' ✓' : ''}`
-                        : 'Tuition Confirmed ✓ • Open My Tutor'}
-                    </Text>
+                  <Pressable
+                    style={({ pressed }) => [styles.feeConfirmCta, busy && styles.btnDisabled, pressed && { opacity: 0.9 }]}
+                    disabled={busy}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      onConfirmFee();
+                    }}
+                  >
+                    <Text style={styles.acceptBtnText}>{busy ? 'Confirming...' : 'Confirm Fee'}</Text>
                   </Pressable>
-                </>
-              )
-            : (
-                <View style={styles.declinedBookingPill}>
-                  <Text style={styles.declinedBookingText}>Booking Declined by Teacher</Text>
                 </View>
-              )}
+              </View>
+            )
+          : (
+              <View style={styles.acceptedRow}>
+                {teacherMobile
+                  ? (
+                      <Pressable
+                        style={styles.callOutlineBtn}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          callTeacherPhone(teacherMobile);
+                        }}
+                      >
+                        <Phone size={14} color="#0F766E" />
+                        <Text style={styles.callOutlineText}>Call</Text>
+                      </Pressable>
+                    )
+                  : null}
+                <Pressable
+                  style={styles.confirmedPillFlex}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    onOpenTutor();
+                  }}
+                >
+                  <Text style={styles.confirmedText}>
+                    {agreedMonthlyFee
+                      ? `Confirmed · ₹${agreedMonthlyFee.toLocaleString('en-IN')}/mo ✓`
+                      : 'Confirmed · Open My Tutor →'}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.declinedBookingPill}>
+      <Text style={styles.declinedBookingText}>Booking Declined by Teacher</Text>
     </View>
   );
 }
@@ -125,7 +210,9 @@ function RequestCard({
     <Pressable style={[styles.card, isIncoming && isPending && styles.incomingCard]} onPress={onPress}>
       <View style={styles.cardTopRow}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{teacherName.charAt(0).toUpperCase()}</Text>
+          {teacherObj?.avatar
+            ? <Image source={{ uri: teacherObj.avatar }} style={styles.avatarPhoto} contentFit="cover" />
+            : <Text style={styles.avatarText}>{teacherName.charAt(0).toUpperCase()}</Text>}
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.name} numberOfLines={1}>{teacherName}</Text>
@@ -451,7 +538,83 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  actionsWrap: { gap: 8 },
+  actionsWrap: { gap: 9, marginTop: 2 },
+  acceptedRow: { flexDirection: 'row', gap: 10, alignItems: 'center', marginTop: 2 },
+  callOutlineBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    height: 44,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: 11,
+    paddingHorizontal: 10,
+  },
+  callOutlineFullBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    height: 42,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: 11,
+  },
+  callOutlineText: { color: '#0F766E', fontSize: 13, fontWeight: '800' },
+  bookBtnFlex: {
+    flex: 1.35,
+    height: 44,
+    backgroundColor: '#101D36',
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  feeConfirmBox: {
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: 12,
+    padding: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  feeConfirmTextCol: { gap: 1 },
+  feeConfirmLabel: { fontSize: 9.5, fontWeight: '800', color: '#0F766E', letterSpacing: 0.4 },
+  feeConfirmAmount: { fontSize: 15.5, fontWeight: '800', color: '#0F172A' },
+  feeConfirmBtnRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  callIconSquare: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  feeConfirmCta: {
+    backgroundColor: '#0F766E',
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmedPillFlex: {
+    flex: 1.4,
+    height: 42,
+    backgroundColor: '#DCFCE7',
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
   callBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -498,7 +661,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#101D36',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
+  avatarPhoto: { width: 44, height: 44 },
   avatarText: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
   name: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
   slot: { fontSize: 12.5, color: '#64748B', marginTop: 2 },

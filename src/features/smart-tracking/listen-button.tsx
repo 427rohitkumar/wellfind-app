@@ -206,7 +206,7 @@ export function ListenButton({
 
     // Stop any other card currently speaking before starting this one.
     try {
-      void mod.stop();
+      await Promise.resolve(mod.stop());
     }
     catch {
       // ignore
@@ -216,6 +216,21 @@ export function ListenButton({
     setSpeaking(true);
     try {
       const { language, voice } = await resolveIndianVoice(mod, cleanText);
+      const speakFallback = () => {
+        try {
+          mod.speak(cleanText, {
+            language: 'en-IN',
+            rate: 0.92,
+            pitch: 1.0,
+            onDone: stopSelf,
+            onStopped: stopSelf,
+            onError: stopSelf,
+          });
+        }
+        catch {
+          stopSelf();
+        }
+      };
       mod.speak(cleanText, {
         language,
         ...(voice ? { voice } : {}),
@@ -223,7 +238,7 @@ export function ListenButton({
         pitch: 1.0,
         onDone: stopSelf,
         onStopped: stopSelf,
-        onError: stopSelf,
+        onError: voice ? speakFallback : stopSelf,
       });
     }
     catch {

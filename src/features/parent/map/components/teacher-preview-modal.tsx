@@ -188,7 +188,7 @@ export function TeacherPreviewModal({
           <View style={styles.headerRow}>
             <View style={styles.avatarWrap}>
               <View style={styles.avatar}>
-                <Image source={getDefaultTeacherAvatar(teacher.gender)} style={styles.avatarImg} />
+                <Image source={teacher.avatar ? { uri: teacher.avatar } : getDefaultTeacherAvatar(teacher.gender)} style={styles.avatarImg} />
               </View>
               <View style={[styles.avatarTickBadge, !teacher.qualificationVerified && styles.avatarTickBadgeUnverified]}>
                 <Image

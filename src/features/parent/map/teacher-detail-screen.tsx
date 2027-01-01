@@ -186,7 +186,7 @@ function DetailBody({ teacher, feeText }: { teacher: MapTeacherItem; feeText: st
         <View style={styles.heroTop}>
           <View style={styles.avatarWrap}>
             <View style={styles.avatar}>
-              <Image source={getDefaultTeacherAvatar(teacher.gender)} style={{ width: '100%', height: '100%' }} />
+              <Image source={teacher.avatar ? { uri: teacher.avatar } : getDefaultTeacherAvatar(teacher.gender)} style={{ width: '100%', height: '100%' }} />
             </View>
             <View style={[styles.avatarTickBadge, !teacher.qualificationVerified && styles.avatarTickBadgeUnverified]}>
               <Image

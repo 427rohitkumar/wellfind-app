@@ -157,23 +157,48 @@ function BookingConfirmationSection({
     );
   }
   if (item.bookingStatus === 'confirmed') {
-    const feeTxt = item.agreedMonthlyFee ? ` • ₹${item.agreedMonthlyFee.toLocaleString('en-IN')}/mo` : '';
+    const isSmartPlan = item.trackingMode === 'smart';
+    const feeTxt = item.agreedMonthlyFee ? `₹${item.agreedMonthlyFee.toLocaleString('en-IN')}/mo` : null;
     return (
-      <View style={styles.confirmedBanner}>
-        <Text style={styles.confirmedBannerText}>{`Tuition Confirmed ✓${feeTxt}`}</Text>
+      <View style={styles.confirmedCard}>
+        <View style={styles.confirmedHeaderRow}>
+          <View style={styles.confirmedIconCircle}>
+            <Text style={styles.confirmedIconCheck}>✓</Text>
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.confirmedTitle}>Tuition Confirmed</Text>
+            <Text style={styles.confirmedPlanSub}>
+              {isSmartPlan ? 'Smart Tracking Plan' : 'Base Plan · Direct Payment'}
+            </Text>
+          </View>
+          {feeTxt
+            ? (
+                <View style={styles.confirmedFeePill}>
+                  <Text style={styles.confirmedFeePillText}>{feeTxt}</Text>
+                </View>
+              )
+            : null}
+        </View>
+
         {item.agreedMonthlyFee
           ? (
-              <Text style={item.parentFeeConfirmed ? styles.feeConfirmedSub : styles.feePendingSub}>
-                {item.parentFeeConfirmed ? `Fee confirmed by ${who} ✓` : `Waiting for ${who} to confirm this fee`}
-              </Text>
+              <View style={[styles.feeStatusBar, item.parentFeeConfirmed ? styles.feeStatusBarDone : styles.feeStatusBarWait]}>
+                <View style={[styles.feeStatusDot, { backgroundColor: item.parentFeeConfirmed ? '#16A34A' : '#D97706' }]} />
+                <Text style={item.parentFeeConfirmed ? styles.feeConfirmedSub : styles.feePendingSub}>
+                  {item.parentFeeConfirmed
+                    ? `Fee confirmed by ${who} · Ready for regular classes`
+                    : `Waiting for ${who} to confirm this final monthly fee`}
+                </Text>
+              </View>
             )
           : null}
+
         <Pressable
-          style={{ marginTop: 8, backgroundColor: '#0D9488', borderRadius: 10, paddingVertical: 10, alignItems: 'center' }}
+          style={({ pressed }) => [styles.openTrackingBtn, pressed && { opacity: 0.9 }]}
           onPress={() => router.push(`/(app)/tracking/${item.id}` as any)}
         >
-          <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>
-            {item.saasAddonFee && item.saasAddonFee > 0 ? 'Open Smart Tracking (S1–S3) →' : 'Upgrade to Smart Tracking (+₹200/mo) →'}
+          <Text style={styles.openTrackingBtnText}>
+            {isSmartPlan ? 'Open Smart Tracking →' : 'Open Student Details →'}
           </Text>
         </Pressable>
       </View>
@@ -553,15 +578,65 @@ const styles = StyleSheet.create({
   feePrefix: { fontSize: 16, fontWeight: '800', color: '#0F766E' },
   feeInput: { flex: 1, fontSize: 16, fontWeight: '800', color: '#0F172A' },
   feeSuffix: { fontSize: 12.5, fontWeight: '600', color: '#64748B' },
-  confirmedBanner: {
-    backgroundColor: '#DCFCE7',
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    gap: 4,
+  confirmedCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 15,
+    borderWidth: 1.5,
+    borderColor: '#86EFAC',
+    gap: 11,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
-  confirmedBannerText: { color: '#15803D', fontSize: 13.5, fontWeight: '800' },
-  feeConfirmedSub: { color: '#166534', fontSize: 12, fontWeight: '700' },
-  feePendingSub: { color: '#B45309', fontSize: 12, fontWeight: '700' },
+  confirmedHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  confirmedIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 999,
+    backgroundColor: '#DCFCE7',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmedIconCheck: { color: '#15803D', fontSize: 17, fontWeight: '900' },
+  confirmedTitle: { color: '#0F172A', fontSize: 15, fontWeight: '800' },
+  confirmedPlanSub: { color: '#64748B', fontSize: 11.5, fontWeight: '600' },
+  confirmedFeePill: {
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  confirmedFeePillText: { color: '#0F766E', fontSize: 13, fontWeight: '800' },
+  feeStatusBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  feeStatusBarDone: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },
+  feeStatusBarWait: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
+  feeStatusDot: { width: 8, height: 8, borderRadius: 999 },
+  feeConfirmedSub: { color: '#166534', fontSize: 12, fontWeight: '700', flex: 1 },
+  feePendingSub: { color: '#92400E', fontSize: 12, fontWeight: '700', flex: 1 },
+  openTrackingBtn: {
+    backgroundColor: '#0F766E',
+    borderRadius: 12,
+    paddingVertical: 12.5,
+    alignItems: 'center',
+  },
+  openTrackingBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '800' },
 });

@@ -302,7 +302,7 @@ export function ProfileScreen() {
 
   const loadOnboarding = React.useCallback(() => {
     fetchTeacherOnboarding().then(p => setOnboarding(p)).catch(() => undefined);
-  }, []);
+  }, [setOnboarding]);
 
   React.useEffect(() => {
     loadOnboarding();
@@ -388,8 +388,8 @@ export function ProfileScreen() {
           )
         : null}
 
-      {activeTab === 'teaching' && onboarding ? <TeachingOverviewCard profile={onboarding} /> : null}
-      {activeTab === 'location' && onboarding ? <LocationDetailsCard profile={onboarding} /> : null}
+      {activeTab === 'teaching' && onboarding ? <TeachingOverviewCard profile={onboarding} onProfileUpdated={setOnboarding} /> : null}
+      {activeTab === 'location' && onboarding ? <LocationDetailsCard profile={onboarding} onProfileUpdated={setOnboarding} /> : null}
       {activeTab === 'kyc' ? <KycAndPlanTab onboarding={onboarding} onRefresh={loadOnboarding} /> : null}
     </Screen>
   );

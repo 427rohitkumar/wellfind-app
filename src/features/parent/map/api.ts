@@ -13,6 +13,7 @@ export type MapTeacherItem = {
   id: number;
   name: string;
   gender: string | null;
+  avatar?: string | null;
   qualification: string | null;
   qualificationVerified?: boolean;
   experienceYears: string | null;

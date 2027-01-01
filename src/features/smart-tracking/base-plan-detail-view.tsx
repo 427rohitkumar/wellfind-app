@@ -88,7 +88,17 @@ function addMonthsIso(iso?: string | null, months = 1): string | null {
   return next.toISOString().slice(0, 10);
 }
 
-function StudentHeroCard({ tuition, baseFee, isTeacher }: { tuition: SmartTrackingOverview['tuition']; baseFee: number; isTeacher: boolean }) {
+function StudentHeroCard({
+  tuition,
+  baseFee,
+  isTeacher,
+  isSmartPending,
+}: {
+  tuition: SmartTrackingOverview['tuition'];
+  baseFee: number;
+  isTeacher: boolean;
+  isSmartPending: boolean;
+}) {
   const initial = (tuition.studentName || 'S').charAt(0).toUpperCase();
   return (
     <View style={styles.heroCard}>
@@ -99,8 +109,10 @@ function StudentHeroCard({ tuition, baseFee, isTeacher }: { tuition: SmartTracki
         <View style={{ flex: 1, gap: 4 }}>
           <View style={styles.heroNameRow}>
             <Text style={styles.heroName} numberOfLines={1}>{tuition.studentName}</Text>
-            <View style={styles.planBadge}>
-              <Text style={styles.planBadgeText}>BASE</Text>
+            <View style={[styles.planBadge, isSmartPending && { backgroundColor: '#FEF3C7' }]}>
+              <Text style={[styles.planBadgeText, isSmartPending && { color: '#B45309' }]}>
+                {isSmartPending ? 'SMART · PENDING' : 'BASE'}
+              </Text>
             </View>
           </View>
           <View style={styles.chipRow}>
@@ -491,13 +503,16 @@ export function BasePlanDetailView({
   const router = useRouter();
   const ent = data.entitlement;
   const baseFee = ent.baseMonthlyFee || data.tuition.agreedMonthlyFee || 0;
+  const isAlreadySmart = ent.trackingMode === 'smart' || ent.enabled;
 
   return (
     <View style={styles.wrap}>
-      <StudentHeroCard tuition={data.tuition} baseFee={baseFee} isTeacher={data.role === 'teacher'} />
+      <StudentHeroCard tuition={data.tuition} baseFee={baseFee} isTeacher={data.role === 'teacher'} isSmartPending={isAlreadySmart && !ent.enabled} />
       <CycleVisualCard demoRequestId={demoRequestId} data={data} onReload={onReload} />
       <PaymentQrCard data={data} onManage={() => router.push('/(app)/payment-details' as any)} />
-      <SmartModeSwitchCard demoRequestId={demoRequestId} role={data.role} entitlement={ent} onReload={onReload} />
+      {!isAlreadySmart
+        ? <SmartModeSwitchCard demoRequestId={demoRequestId} role={data.role} entitlement={ent} onReload={onReload} />
+        : null}
     </View>
   );
 }

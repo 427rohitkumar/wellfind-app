@@ -1,6 +1,5 @@
 import type { ParentRequirement } from '../onboarding/api';
-import type { SavedAddressDraft } from '@/features/onboarding/components/full-screen-map-modal';
-import * as Location from 'expo-location';
+import type { LocationValue } from '@/features/onboarding/components/location-picker-card';
 import * as React from 'react';
 import {
   KeyboardAvoidingView,
@@ -13,9 +12,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Close } from '@/components/ui/icons';
-import { FullScreenMapModal } from '@/features/onboarding/components/full-screen-map-modal';
 import {
   BOARD_OPTIONS,
   CLASS_OPTIONS,
@@ -23,6 +22,7 @@ import {
   SUBJECT_OPTIONS,
   TIMING_OPTIONS,
 } from '@/features/onboarding/constants';
+import { LocationStepView } from '@/features/teacher/onboarding/components/location-step-view';
 
 function extractSubjects(req: ParentRequirement | null): string[] {
   if (!req?.subjects)
@@ -293,7 +293,7 @@ export function EditPreferencesModal({
 export function EditLocationModal({
   visible,
   req,
-  saving: _saving,
+  saving,
   onClose,
   onSave,
 }: {
@@ -303,61 +303,55 @@ export function EditLocationModal({
   onClose: () => void;
   onSave: (patch: { locality: string; latitude: number | null; longitude: number | null; locationAddress: string }) => void;
 }) {
-  const [locating, setLocating] = React.useState(false);
-  const initialLat = typeof req?.latitude === 'number' && Number.isFinite(req.latitude) ? req.latitude : 25.5941;
-  const initialLng = typeof req?.longitude === 'number' && Number.isFinite(req.longitude) ? req.longitude : 85.1376;
+  const [draftLoc, setDraftLoc] = React.useState<LocationValue>({
+    locality: req?.locality || '',
+    latitude: typeof req?.latitude === 'number' && Number.isFinite(req.latitude) ? String(req.latitude) : '',
+    longitude: typeof req?.longitude === 'number' && Number.isFinite(req.longitude) ? String(req.longitude) : '',
+    locationAddress: req?.locationAddress || '',
+    addressLabel: 'Home',
+  });
+  const [radiusKm, setRadiusKm] = React.useState('2.5');
 
-  const handleUseGps = async (): Promise<{ lat: number; lng: number; locality?: string; landmark?: string } | null> => {
-    setLocating(true);
-    try {
-      const perm = await Location.requestForegroundPermissionsAsync();
-      if (!perm.granted)
-        return null;
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const lat = pos.coords.latitude;
-      const lng = pos.coords.longitude;
-      let locality = '';
-      let landmark = '';
-      const geo = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng }).catch(() => []);
-      if (geo[0]) {
-        locality = geo[0].subregion || geo[0].district || geo[0].city || '';
-        landmark = [geo[0].name, geo[0].street, geo[0].district, geo[0].city].filter(Boolean).join(', ');
-      }
-      return { lat, lng, locality, landmark };
-    }
-    catch {
-      return null;
-    }
-    finally {
-      setLocating(false);
-    }
-  };
+  React.useEffect(() => {
+    if (!visible)
+      return;
+    setDraftLoc({
+      locality: req?.locality || '',
+      latitude: typeof req?.latitude === 'number' && Number.isFinite(req.latitude) ? String(req.latitude) : '',
+      longitude: typeof req?.longitude === 'number' && Number.isFinite(req.longitude) ? String(req.longitude) : '',
+      locationAddress: req?.locationAddress || '',
+      addressLabel: 'Home',
+    });
+  }, [visible, req]);
 
-  const handleConfirmPin = (draft: SavedAddressDraft) => {
-    const lat = Number(draft.latitude);
-    const lng = Number(draft.longitude);
+  const handleConfirmPin = () => {
+    const lat = Number(draftLoc.latitude);
+    const lng = Number(draftLoc.longitude);
     onSave({
-      locality: draft.locality.trim(),
-      latitude: Number.isFinite(lat) && draft.latitude ? lat : null,
-      longitude: Number.isFinite(lng) && draft.longitude ? lng : null,
-      locationAddress: draft.locationAddress.trim(),
+      locality: draftLoc.locality.trim(),
+      latitude: Number.isFinite(lat) && draftLoc.latitude.trim() ? lat : null,
+      longitude: Number.isFinite(lng) && draftLoc.longitude.trim() ? lng : null,
+      locationAddress: draftLoc.locationAddress.trim(),
     });
   };
 
   return (
-    <FullScreenMapModal
-      visible={visible}
-      initialLat={initialLat}
-      initialLng={initialLng}
-      initialLocality={req?.locality || ''}
-      initialLandmark={req?.locationAddress || ''}
-      initialLabel="Home"
-      locating={locating}
-      confirmLabel="Update Location"
-      onUseGps={handleUseGps}
-      onClose={onClose}
-      onSave={handleConfirmPin}
-    />
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#0F1C34' }} edges={['top', 'bottom']}>
+        <LocationStepView
+          location={draftLoc}
+          radiusKm={radiusKm}
+          radiusTitle="Search Radius"
+          completeLabel="Save Location"
+          pinRole="parent"
+          submitting={saving}
+          onLocationChange={setDraftLoc}
+          onRadiusChange={setRadiusKm}
+          onBack={onClose}
+          onComplete={handleConfirmPin}
+        />
+      </SafeAreaView>
+    </Modal>
   );
 }
 

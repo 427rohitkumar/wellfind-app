@@ -108,6 +108,7 @@ export async function uploadTeacherKycDoc(
 
 export type ParentPopulationPin = {
   id: number;
+  studentName?: string;
   latitude?: number;
   longitude?: number;
   dotColor: 'green' | 'orange' | 'red';

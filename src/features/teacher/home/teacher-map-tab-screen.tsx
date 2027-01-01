@@ -18,6 +18,7 @@ export function TeacherMapTabScreen() {
   const [profile, setProfile] = React.useState<TeacherOnboardingProfile | null>(null);
   const [overview, setOverview] = React.useState<TeacherAreaOverview | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [refreshing, setRefreshing] = React.useState(false);
   const [discoveryMode, setDiscoveryMode] = React.useState<DiscoveryMode>('offline');
   const [modeInitialized, setModeInitialized] = React.useState(false);
   const [radarSelectedPin, setRadarSelectedPin] = React.useState<ParentPopulationPin | null>(null);
@@ -52,6 +53,16 @@ export function TeacherMapTabScreen() {
       void load();
     }, [load]),
   );
+
+  const handleRefresh = React.useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await load(discoveryMode);
+    }
+    finally {
+      setRefreshing(false);
+    }
+  }, [load, discoveryMode]);
 
   const handleModeChange = (next: DiscoveryMode) => {
     setModeInitialized(true);
@@ -133,6 +144,8 @@ export function TeacherMapTabScreen() {
                   isKycVerified={isKycVerified}
                   unverifiedBanner={!isLive}
                   fullScreenMap
+                  refreshing={refreshing}
+                  onRefresh={() => void handleRefresh()}
                   onRequestSent={() => void load('offline')}
                 />
               )

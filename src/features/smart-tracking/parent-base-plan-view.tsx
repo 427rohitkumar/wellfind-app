@@ -41,6 +41,7 @@ function fmtShortDay(iso?: string | null) {
 function TutorHeroCard({ data }: { data: SmartTrackingOverview }) {
   const t = data.tuition;
   const ent = data.entitlement;
+  const isSmartPending = (ent.trackingMode === 'smart' || ent.enabled) && !ent.enabled;
   const baseFee = ent.baseMonthlyFee || t.agreedMonthlyFee || 0;
   const initial = (t.teacherName || 'T').charAt(0).toUpperCase();
 
@@ -53,8 +54,10 @@ function TutorHeroCard({ data }: { data: SmartTrackingOverview }) {
         <View style={{ flex: 1, gap: 4 }}>
           <View style={styles.nameRow}>
             <Text style={styles.name} numberOfLines={1}>{t.teacherName}</Text>
-            <View style={styles.planPill}>
-              <Text style={styles.planPillText}>BASE</Text>
+            <View style={[styles.planPill, isSmartPending && { backgroundColor: '#FEF3C7' }]}>
+              <Text style={[styles.planPillText, isSmartPending && { color: '#B45309' }]}>
+                {isSmartPending ? 'SMART · PENDING' : 'BASE'}
+              </Text>
             </View>
           </View>
           <Text style={styles.subjectLine} numberOfLines={1}>
@@ -249,17 +252,18 @@ export function ParentBasePlanView({
   onReload: () => Promise<void>;
 }) {
   const hasIncomingRequest = data.entitlement.requestedBy === 'teacher';
+  const isAlreadySmart = data.entitlement.trackingMode === 'smart' || data.entitlement.enabled;
 
   return (
     <View style={styles.wrap}>
-      {hasIncomingRequest
+      {hasIncomingRequest && !isAlreadySmart
         ? <SmartModeSwitchCard demoRequestId={demoRequestId} role="parent" entitlement={data.entitlement} onReload={onReload} />
         : null}
 
       <TutorHeroCard data={data} />
       <SimpleScheduleCard data={data} />
 
-      {!hasIncomingRequest
+      {!hasIncomingRequest && !isAlreadySmart
         ? <SmartModeSwitchCard demoRequestId={demoRequestId} role="parent" entitlement={data.entitlement} onReload={onReload} />
         : null}
     </View>

@@ -1,16 +1,27 @@
-import type { TeacherOnboardingProfile, TeachingModeType } from '../onboarding/api';
+import type { TeacherOnboardingProfile, TeachingModeType, TeachingScheduleType } from '../onboarding/api';
+import type { LocationValue } from '@/features/onboarding/components/location-picker-card';
 import * as React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { showMessage } from 'react-native-flash-message';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Close } from '@/components/ui/icons';
 import { Badge, Card } from '@/components/wf';
 import { getErrorMessage } from '@/lib/api/client';
 import { fetchTeacherOnboarding, saveTeacherOnboarding } from '../onboarding/api';
+import { LocationStepView } from '../onboarding/components/location-step-view';
 
 const TEACHING_MODES: ReadonlyArray<{ key: TeachingModeType; label: string }> = [
   { key: 'offline', label: 'Offline Only' },
   { key: 'online', label: 'Online Only' },
   { key: 'both', label: 'Both (Online + Offline)' },
+];
+
+const SCHEDULE_OPTIONS: ReadonlyArray<{ key: TeachingScheduleType; label: string }> = [
+  { key: 'mon_fri', label: 'Mon–Fri' },
+  { key: 'mon_sat', label: 'Mon–Sat' },
+  { key: 'mon_sun', label: 'Mon–Sun' },
+  { key: 'alternate', label: 'Alternate' },
 ];
 
 function formatTeachingMode(val?: TeachingModeType) {
@@ -70,6 +81,138 @@ function ChipList({ items, tone = 'teal' }: { items: string[]; tone?: 'teal' | '
   );
 }
 
+function parseSavedAddress(rawAddr: string): { label: string; cleanAddress: string } {
+  const trimmed = rawAddr.trim();
+  const labelMatch = trimmed.match(/^\[([^\]]+)\]\s*(.*)$/);
+  return {
+    label: labelMatch?.[1] || 'Home',
+    cleanAddress: labelMatch ? labelMatch[2] : trimmed,
+  };
+}
+
+function EditTeachingDetailsModal({
+  visible,
+  profile,
+  onClose,
+  onSaved,
+}: {
+  visible: boolean;
+  profile: TeacherOnboardingProfile;
+  onClose: () => void;
+  onSaved: (next: TeacherOnboardingProfile) => void;
+}) {
+  const [qualification, setQualification] = React.useState(profile.qualification || '');
+  const [experienceYears, setExperienceYears] = React.useState(profile.experienceYears || '');
+  const [primarySubject, setPrimarySubject] = React.useState(profile.primarySubject || '');
+  const [classLevels, setClassLevels] = React.useState(profile.classLevels || '');
+  const [boards, setBoards] = React.useState(profile.boards || '');
+  const [availability, setAvailability] = React.useState(profile.availability || '');
+  const [teachingSchedule, setTeachingSchedule] = React.useState<TeachingScheduleType>(profile.teachingSchedule || 'mon_sat');
+  const [saving, setSaving] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!visible)
+      return;
+    setQualification(profile.qualification || '');
+    setExperienceYears(profile.experienceYears || '');
+    setPrimarySubject(profile.primarySubject || '');
+    setClassLevels(profile.classLevels || '');
+    setBoards(profile.boards || '');
+    setAvailability(profile.availability || '');
+    setTeachingSchedule(profile.teachingSchedule || 'mon_sat');
+  }, [visible, profile]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const payload: TeacherOnboardingProfile = {
+        ...profile,
+        qualification: qualification.trim(),
+        experienceYears: experienceYears.trim(),
+        primarySubject: primarySubject.trim(),
+        classLevels: classLevels.trim(),
+        boards: boards.trim(),
+        availability: availability.trim(),
+        teachingSchedule,
+      };
+      const res = await saveTeacherOnboarding(payload);
+      onSaved(res.profile ?? payload);
+      showMessage({ message: 'Teaching details updated!', type: 'success' });
+      onClose();
+    }
+    catch (err) {
+      showMessage({ message: getErrorMessage(err), type: 'danger' });
+    }
+    finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.modalBackdrop}>
+        <View style={styles.modalSheet}>
+          <View style={styles.modalHead}>
+            <Text style={styles.modalTitle}>Edit Teaching Profile</Text>
+            <Pressable style={styles.modalCloseBtn} onPress={onClose} hitSlop={8}>
+              <Close size={16} color="#475569" />
+            </Pressable>
+          </View>
+
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalForm}>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Qualification</Text>
+              <TextInput style={styles.fieldInput} value={qualification} onChangeText={setQualification} placeholder="e.g. B.Sc, M.Sc, B.Ed" placeholderTextColor="#94A3B8" />
+            </View>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Experience</Text>
+              <TextInput style={styles.fieldInput} value={experienceYears} onChangeText={setExperienceYears} placeholder="e.g. 4 years" placeholderTextColor="#94A3B8" />
+            </View>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Subjects (comma separated)</Text>
+              <TextInput style={styles.fieldInput} value={primarySubject} onChangeText={setPrimarySubject} placeholder="e.g. Maths, Science, English" placeholderTextColor="#94A3B8" />
+            </View>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Classes (comma separated)</Text>
+              <TextInput style={styles.fieldInput} value={classLevels} onChangeText={setClassLevels} placeholder="e.g. Class 6, Class 7, Class 8" placeholderTextColor="#94A3B8" />
+            </View>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Boards (comma separated)</Text>
+              <TextInput style={styles.fieldInput} value={boards} onChangeText={setBoards} placeholder="e.g. CBSE, ICSE, Bihar Board" placeholderTextColor="#94A3B8" />
+            </View>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Preferred Timing</Text>
+              <TextInput style={styles.fieldInput} value={availability} onChangeText={setAvailability} placeholder="e.g. Evening (4 PM – 8 PM)" placeholderTextColor="#94A3B8" />
+            </View>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Weekly Schedule</Text>
+              <View style={styles.modeEditWrap}>
+                {SCHEDULE_OPTIONS.map((opt) => {
+                  const active = teachingSchedule === opt.key;
+                  return (
+                    <Pressable key={opt.key} style={[styles.modePill, active && styles.modePillActive]} onPress={() => setTeachingSchedule(opt.key)}>
+                      <Text style={[styles.modePillText, active && styles.modePillTextActive]}>{opt.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          </ScrollView>
+
+          <View style={styles.modalFooter}>
+            <Pressable style={styles.modalCancelBtn} disabled={saving} onPress={onClose}>
+              <Text style={styles.modalCancelText}>Cancel</Text>
+            </Pressable>
+            <Pressable style={[styles.modalSaveBtn, saving && { opacity: 0.6 }]} disabled={saving} onPress={() => void handleSave()}>
+              <Text style={styles.modalSaveText}>{saving ? 'Saving...' : 'Save Changes'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 export function TeachingOverviewCard({
   profile,
   onProfileUpdated,
@@ -83,6 +226,7 @@ export function TeachingOverviewCard({
   const fees = Array.isArray(profile.classFeeMatrix) ? profile.classFeeMatrix : [];
   const [editingMode, setEditingMode] = React.useState(false);
   const [savingMode, setSavingMode] = React.useState(false);
+  const [editModalOpen, setEditModalOpen] = React.useState(false);
 
   const handleSelectMode = async (nextMode: TeachingModeType) => {
     if (nextMode === (profile.teachingMode ?? 'offline')) {
@@ -208,15 +352,81 @@ export function TeachingOverviewCard({
             </View>
           )
         : null}
+
+      <Pressable style={styles.editProfileCta} onPress={() => setEditModalOpen(true)}>
+        <Text style={styles.editProfileCtaText}>Edit Teaching Details</Text>
+      </Pressable>
+
+      <EditTeachingDetailsModal
+        visible={editModalOpen}
+        profile={profile}
+        onClose={() => setEditModalOpen(false)}
+        onSaved={next => onProfileUpdated?.(next)}
+      />
     </Card>
   );
 }
 
-export function LocationDetailsCard({ profile }: { profile: TeacherOnboardingProfile }) {
-  const rawAddr = (profile.locationAddress || '').trim();
-  const labelMatch = rawAddr.match(/^\[([^\]]+)\]\s*(.*)$/);
-  const addrLabel = labelMatch?.[1] || 'Home';
-  const cleanAddress = labelMatch ? labelMatch[2] : rawAddr;
+export function LocationDetailsCard({
+  profile,
+  onProfileUpdated,
+}: {
+  profile: TeacherOnboardingProfile;
+  onProfileUpdated?: (next: TeacherOnboardingProfile) => void;
+}) {
+  const { label: addrLabel, cleanAddress } = parseSavedAddress(profile.locationAddress || '');
+  const [editorOpen, setEditorOpen] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const [draftLoc, setDraftLoc] = React.useState<LocationValue>({
+    locality: profile.locality || '',
+    latitude: profile.latitude != null ? String(profile.latitude) : '',
+    longitude: profile.longitude != null ? String(profile.longitude) : '',
+    locationAddress: cleanAddress,
+    addressLabel: addrLabel,
+  });
+  const [draftRadius, setDraftRadius] = React.useState(String(profile.serviceRadiusKm ?? 5));
+
+  const openEditor = () => {
+    const parsed = parseSavedAddress(profile.locationAddress || '');
+    setDraftLoc({
+      locality: profile.locality || '',
+      latitude: profile.latitude != null ? String(profile.latitude) : '',
+      longitude: profile.longitude != null ? String(profile.longitude) : '',
+      locationAddress: parsed.cleanAddress,
+      addressLabel: parsed.label,
+    });
+    setDraftRadius(String(profile.serviceRadiusKm ?? 5));
+    setEditorOpen(true);
+  };
+
+  const handleSaveLocation = async () => {
+    setSaving(true);
+    try {
+      const latNum = Number(draftLoc.latitude);
+      const lngNum = Number(draftLoc.longitude);
+      const radNum = Math.max(0.5, Number(draftRadius) || 5);
+      const labelPrefix = draftLoc.addressLabel ? `[${draftLoc.addressLabel}] ` : '';
+      const formattedAddress = `${labelPrefix}${draftLoc.locationAddress.trim()}`.trim();
+      const payload: TeacherOnboardingProfile = {
+        ...profile,
+        locality: draftLoc.locality.trim(),
+        latitude: Number.isFinite(latNum) && draftLoc.latitude.trim() ? latNum : profile.latitude,
+        longitude: Number.isFinite(lngNum) && draftLoc.longitude.trim() ? lngNum : profile.longitude,
+        locationAddress: formattedAddress,
+        serviceRadiusKm: radNum,
+      };
+      const res = await saveTeacherOnboarding(payload);
+      onProfileUpdated?.(res.profile ?? payload);
+      showMessage({ message: 'Location & radius updated!', type: 'success' });
+      setEditorOpen(false);
+    }
+    catch (err) {
+      showMessage({ message: getErrorMessage(err), type: 'danger' });
+    }
+    finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <Card>
@@ -241,12 +451,32 @@ export function LocationDetailsCard({ profile }: { profile: TeacherOnboardingPro
           )
         : null}
 
-      <View style={[styles.infoRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
+      <View style={[styles.infoRow, { borderBottomWidth: 0, paddingBottom: 4 }]}>
         <Text style={styles.infoLabel}>Traveling Radius</Text>
         <Text style={[styles.infoValue, { color: '#0D9488' }]}>
           {profile.serviceRadiusKm ? `${profile.serviceRadiusKm} km` : '—'}
         </Text>
       </View>
+
+      <Pressable style={styles.editProfileCta} onPress={openEditor}>
+        <Text style={styles.editProfileCtaText}>Update Location &amp; Radius</Text>
+      </Pressable>
+
+      <Modal visible={editorOpen} animationType="slide" onRequestClose={() => setEditorOpen(false)}>
+        <SafeAreaView style={styles.fullModalSafe} edges={['top', 'bottom']}>
+          <LocationStepView
+            location={draftLoc}
+            radiusKm={draftRadius}
+            completeLabel="Save Location"
+            pinRole="teacher"
+            submitting={saving}
+            onLocationChange={setDraftLoc}
+            onRadiusChange={setDraftRadius}
+            onBack={() => setEditorOpen(false)}
+            onComplete={() => void handleSaveLocation()}
+          />
+        </SafeAreaView>
+      </Modal>
     </Card>
   );
 }
@@ -281,7 +511,7 @@ export function TeacherTeachingProfileSection({
   return (
     <View style={styles.stack}>
       <TeachingOverviewCard profile={profile} onProfileUpdated={setProfile} />
-      <LocationDetailsCard profile={profile} />
+      <LocationDetailsCard profile={profile} onProfileUpdated={setProfile} />
     </View>
   );
 }
@@ -370,4 +600,77 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   addrText: { fontSize: 12.5, fontWeight: '600', color: '#0F172A', lineHeight: 18 },
+  editProfileCta: {
+    marginTop: 12,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: 11,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  editProfileCtaText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F766E',
+  },
+  fullModalSafe: { flex: 1, backgroundColor: '#0F1C34' },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.52)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    maxHeight: '88%',
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    padding: 18,
+    gap: 12,
+  },
+  modalHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 999,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalForm: { gap: 12, paddingBottom: 8 },
+  fieldGroup: { gap: 5 },
+  fieldLabel: { fontSize: 12, fontWeight: '700', color: '#334155' },
+  fieldInput: {
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13.5,
+    color: '#0F172A',
+    backgroundColor: '#F8FAFC',
+  },
+  modalFooter: { flexDirection: 'row', gap: 10, paddingTop: 4 },
+  modalCancelBtn: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  modalCancelText: { fontSize: 13.5, fontWeight: '700', color: '#475569' },
+  modalSaveBtn: {
+    flex: 1.4,
+    backgroundColor: '#0F766E',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  modalSaveText: { fontSize: 13.5, fontWeight: '800', color: '#FFFFFF' },
 });

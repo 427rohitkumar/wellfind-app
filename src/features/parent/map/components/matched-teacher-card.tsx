@@ -77,7 +77,7 @@ export function MatchedTeacherCard({
     <Pressable style={[styles.chipRow, isSelected && styles.chipRowSelected, isBulkSelected && styles.chipRowBulk]} onPress={onPress}>
       <View style={styles.avatarWrap}>
         <View style={styles.avatarCircle}>
-          <Image source={getDefaultTeacherAvatar(teacher.gender)} style={styles.avatarImg} />
+          <Image source={teacher.avatar ? { uri: teacher.avatar } : getDefaultTeacherAvatar(teacher.gender)} style={styles.avatarImg} />
         </View>
         {isBulkSelected
           ? (

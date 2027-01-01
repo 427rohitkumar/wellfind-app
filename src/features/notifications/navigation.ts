@@ -22,6 +22,9 @@ const APP_ROUTES: RegExp[] = [
   /^\/parent\/profile$/,
   /^\/parent\/requests$/,
   /^\/parent\/tutor$/,
+  /^\/requests$/,
+  /^\/request\/\d+$/,
+  /^\/tracking\/\d+$/,
   /^\/teacher-student\/\d+$/,
   /^\/entry-tests$/,
   /^\/entry-test\/\d+$/,
@@ -40,7 +43,15 @@ export function resolveNotificationRoute(
   const screen = typeof target?.screen === 'string' ? target.screen.trim() : '';
   if (!screen.startsWith('/') || screen.startsWith('/admin'))
     return NOTIFICATION_CENTER_ROUTE;
-  return APP_ROUTES.some(r => r.test(screen)) ? screen : NOTIFICATION_CENTER_ROUTE;
+  const legacyMatch = screen.match(/^\/teacher-request\/(\d+)$/);
+  if (legacyMatch)
+    return `/request/${legacyMatch[1]}`;
+  if (APP_ROUTES.some(r => r.test(screen)))
+    return screen;
+  // Fallback: demo request notifications without a matching screen still open the request detail page.
+  if (target?.entityType === 'demo-requests' && target.entityId != null && /^\d+$/.test(String(target.entityId)))
+    return `/request/${target.entityId}`;
+  return NOTIFICATION_CENTER_ROUTE;
 }
 
 /** Reads the `data` map of a received/tapped push (FCM sends string values only). */
