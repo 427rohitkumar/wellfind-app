@@ -11,7 +11,7 @@ import { ArrowLeft } from '@/components/ui/icons';
 import { getDefaultTeacherAvatar, UNVERIFY_TICK_ICON, VERIFY_TICK_ICON } from '@/features/teacher/teacher-avatar';
 import { getErrorMessage } from '@/lib/api/client';
 import { formatDistance } from '@/lib/format-distance';
-import { createParentDemoRequest, fetchParentDemoRequests } from './api';
+import { createParentDemoRequest, fetchParentDemoRequests, sendDemoLabel } from './api';
 import { SampleVideoCard } from './components/sample-video-card';
 import { TeacherReviewsCard } from './components/teacher-reviews-card';
 
@@ -368,7 +368,7 @@ export function TeacherDetailScreen() {
               )
             : (
                 <Pressable style={[styles.demoBtn, busy && styles.disabled]} disabled={busy} onPress={() => void handleRequestDemo()}>
-                  <Text style={styles.demoBtnText}>{busy ? 'Sending...' : 'Request Free Demo'}</Text>
+                  <Text style={styles.demoBtnText}>{busy ? 'Sending...' : sendDemoLabel(teacher.demoDays)}</Text>
                 </Pressable>
               )}
         </View>

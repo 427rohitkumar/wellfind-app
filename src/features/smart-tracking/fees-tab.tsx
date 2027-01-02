@@ -1,5 +1,4 @@
 import type { SmartTrackingOverview } from './api';
-import { useRouter } from 'expo-router';
 import * as React from 'react';
 import {
   Pressable,

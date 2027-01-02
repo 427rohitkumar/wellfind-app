@@ -6,6 +6,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { Clock, ShieldCheck, Users } from '@/components/ui/icons';
 import { getDefaultTeacherAvatar, UNVERIFY_TICK_ICON, VERIFY_TICK_ICON } from '@/features/teacher/teacher-avatar';
 import { formatDistance } from '@/lib/format-distance';
+import { sendDemoLabel } from '../api';
 
 function PinIcon() {
   return (
@@ -239,7 +240,7 @@ export function TeacherPreviewModal({
                   >
                     <SendIcon color="#FFFFFF" size={14} />
                     <Text style={styles.demoBtnText}>
-                      {busy ? 'Sending...' : 'Request Free Demo'}
+                      {busy ? 'Sending...' : sendDemoLabel(teacher.demoDays)}
                     </Text>
                   </Pressable>
                 )}

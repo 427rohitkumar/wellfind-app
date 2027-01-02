@@ -324,7 +324,7 @@ export function ParentProfileScreen() {
 
       <QuickLocationCard req={req} onChange={() => setEditSection('location')} />
 
-      <StudyModeEntryCard />
+      {!isStudent ? <StudyModeEntryCard /> : null}
 
       <AcademicCard
         req={req}

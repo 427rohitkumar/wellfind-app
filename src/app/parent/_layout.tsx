@@ -1,10 +1,11 @@
-import { Redirect, Tabs, usePathname } from 'expo-router';
+import { Redirect, Tabs, usePathname, useRouter } from 'expo-router';
 import * as React from 'react';
-import { ActivityIndicator, AppState, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Award, ClipboardList, House, UserRound } from '@/components/ui/icons';
-import { getUserAppRoles } from '@/features/auth/active-app-mode';
+import { getUserAppRoles, setActiveAppMode } from '@/features/auth/active-app-mode';
+import { QuickJoinLearnerScreen } from '@/features/auth/components/quick-join-learner-screen';
 import { useAuthStore as useAuth } from '@/features/auth/use-auth-store';
 import { useRequestBadgeStore } from '@/features/notifications/request-badge-store';
 import { fetchParentDemoRequests } from '@/features/parent/map/api';
@@ -37,7 +38,9 @@ function useIncomingRequestsCount(enabled: boolean) {
 }
 
 function ParentAuthenticatedShell() {
+  const router = useRouter();
   const user = useAuth.use.user();
+  const isDualRole = getUserAppRoles(user).includes('teacher');
   const pathname = usePathname();
   const isTrackingRoute = pathname?.startsWith('/parent/tracking');
   const insets = useSafeAreaInsets();
@@ -66,6 +69,21 @@ function ParentAuthenticatedShell() {
     }
   }, []);
 
+  const returnToTeacherMode = React.useCallback(() => {
+    setActiveAppMode('teacher');
+    router.replace('/');
+  }, [router]);
+
+  React.useEffect(() => {
+    if (checking || isOnboarded || !isDualRole)
+      return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      returnToTeacherMode();
+      return true;
+    });
+    return () => sub.remove();
+  }, [checking, isOnboarded, isDualRole, returnToTeacherMode]);
+
   React.useEffect(() => {
     void checkOnboarding();
   }, [checkOnboarding, user?.id]);
@@ -79,6 +97,14 @@ function ParentAuthenticatedShell() {
   }
 
   if (!isOnboarded) {
+    if (isDualRole) {
+      return (
+        <QuickJoinLearnerScreen
+          onComplete={() => setIsOnboarded(true)}
+          onBack={returnToTeacherMode}
+        />
+      );
+    }
     return <ParentOnboardingScreen onComplete={() => setIsOnboarded(true)} />;
   }
 

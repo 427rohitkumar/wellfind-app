@@ -17,29 +17,51 @@ const LEAFLET_CSS = `
   html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #E2E8F0; }
   .you-teardrop {
     position: relative;
-    width: 48px;
-    height: 58px;
-    filter: drop-shadow(0 3px 6px rgba(10, 24, 46, 0.35));
+    width: 36px;
+    height: 44px;
+    filter: drop-shadow(0 2px 5px rgba(10, 24, 46, 0.32));
   }
   .you-teardrop-img {
     position: absolute;
-    top: 8px;
-    left: 10px;
-    width: 28px;
-    height: 28px;
-    border-radius: 14px;
+    top: 6px;
+    left: 7px;
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
     object-fit: cover;
+  }
+  .t-hit-wrap {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    cursor: pointer;
+    pointer-events: auto;
+    -webkit-tap-highlight-color: transparent;
   }
   .t-teardrop {
     position: relative;
-    width: 38px;
-    height: 46px;
-    filter: drop-shadow(0 2px 5px rgba(15, 23, 42, 0.35));
+    width: 26px;
+    height: 32px;
+    filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.32));
     transition: transform 0.15s ease;
+    pointer-events: auto;
+  }
+  .t-pin-photo {
+    position: absolute;
+    left: 6px;
+    top: 4px;
+    width: 14px;
+    height: 14px;
+    border-radius: 999px;
+    object-fit: cover;
+    background: #F8FAFC;
+    pointer-events: none;
   }
   .t-teardrop.selected {
     transform: scale(1.18);
-    filter: drop-shadow(0 4px 10px rgba(10, 24, 46, 0.55));
+    filter: drop-shadow(0 3px 8px rgba(10, 24, 46, 0.5));
     z-index: 999;
   }
   .t-teardrop.selected::before {
@@ -47,10 +69,10 @@ const LEAFLET_CSS = `
     position: absolute;
     left: 50%;
     top: 40%;
-    width: 46px;
-    height: 46px;
-    margin-left: -23px;
-    margin-top: -23px;
+    width: 34px;
+    height: 34px;
+    margin-left: -17px;
+    margin-top: -17px;
     border-radius: 999px;
     background: rgba(13, 148, 136, 0.28);
     border: 2px solid rgba(13, 148, 136, 0.72);
@@ -79,8 +101,8 @@ const LEAFLET_CSS = `
     position: absolute;
     right: -3px;
     top: -3px;
-    width: 15px;
-    height: 15px;
+    width: 12px;
+    height: 12px;
     border-radius: 999px;
     background: #FFFFFF;
     padding: 1px;
@@ -124,15 +146,22 @@ const TEACHER_AVATAR_JS = `
       const tickImg = t.qualificationVerified && verifyTickSrc
         ? '<img class="t-verify-tick" src="' + verifyTickSrc + '" />'
         : '';
-      return '<div class="' + cls + '">'
+      const safePhoto = typeof t.avatar === 'string' && /^https?:|^data:/i.test(t.avatar) ? t.avatar : '';
+      const photoEl = safePhoto
+        ? '<img class="t-pin-photo" alt="" src="' + safePhoto + '" onerror="this.style.display=&#39;none&#39;;" />'
+        : '';
+      return '<div class="t-hit-wrap" onclick="window.__wfSelectTeacher(' + JSON.stringify(t.id) + ')">'
+        + '<div class="' + cls + '">'
         + distPill
         + tickImg
-        + '<svg width="38" height="46" viewBox="0 0 38 46" fill="none">'
+        + '<svg width="26" height="32" viewBox="0 0 38 46" fill="none">'
         + '<path d="M19 1.5C9.9 1.5 2.5 8.8 2.5 17.8C2.5 29.4 19 44.5 19 44.5C19 44.5 35.5 29.4 35.5 17.8C35.5 8.8 28.1 1.5 19 1.5Z" fill="' + t.color + '" stroke="#FFFFFF" stroke-width="2"/>'
         + teacherAvatarSvg(t.gender)
         + '<circle cx="29.5" cy="24.5" r="5.5" fill="#FFFFFF" stroke="' + t.color + '" stroke-width="1.3"/>'
         + '<path d="M27 23h2.2v3.2H27V23zm2.8 0H32v3.2h-2.2V23z" fill="' + t.color + '"/>'
-        + '</svg></div>';
+        + '</svg>'
+        + photoEl
+        + '</div></div>';
     }
     function resolveMarkerCoords(t, idx, cLat, cLng) {
       if (Math.abs(t.lat - cLat) < 0.0004 && Math.abs(t.lng - cLng) < 0.0004) {
@@ -165,6 +194,7 @@ function buildLeafletHtml(input: {
       id: t.id,
       name: t.name,
       gender: t.gender ?? 'male',
+      avatar: isWebViewSafeUri(t.avatar) ? t.avatar : '',
       lat: t.latitude,
       lng: t.longitude,
       color: t.availabilityColor === 'green' ? '#16A34A' : t.availabilityColor === 'yellow' ? '#EAB308' : '#DC2626',
@@ -227,31 +257,38 @@ function buildLeafletHtml(input: {
         + '<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8.5" r="4" fill="#FFFFFF"/><path d="M5 20c0-3.8 3.2-6.5 7-6.5s7 2.7 7 6.5" fill="#35D0BA"/></svg></div>'
       : fallbackAvatarSvg;
     const pinHtml = '<div class="you-teardrop">'
-      + '<svg width="48" height="58" viewBox="0 0 44 54" fill="none">'
+      + '<svg width="36" height="44" viewBox="0 0 44 54" fill="none">'
       + '<path d="M22 2C11.5 2 3 10.4 3 20.8C3 34.4 22 52 22 52C22 52 41 34.4 41 20.8C41 10.4 32.5 2 22 2Z" fill="#35D0BA" />'
       + '</svg>'
       + centerPinInner
       + '</div>';
-    const youIcon = L.divIcon({ className: '', html: pinHtml, iconSize: [48, 58], iconAnchor: [24, 58] });
+    const youIcon = L.divIcon({ className: '', html: pinHtml, iconSize: [36, 44], iconAnchor: [18, 44] });
     L.marker([data.lat, data.lng], { icon: youIcon, zIndexOffset: 1000 }).addTo(map);
 
     ${TEACHER_AVATAR_JS}
+    let __wfLastPickAt = 0;
+    window.__wfSelectTeacher = function(id) {
+      const now = Date.now();
+      if (now - __wfLastPickAt < 250) return;
+      __wfLastPickAt = now;
+      const msg = JSON.stringify({ type: 'selectTeacher', id: id });
+      if (window.ReactNativeWebView) {
+        window.ReactNativeWebView.postMessage(msg);
+      } else if (window.parent) {
+        window.parent.postMessage(msg, '*');
+      }
+    };
     data.teachers.forEach(function(t, idx) {
       const coords = resolveMarkerCoords(t, idx, data.lat, data.lng);
       const icon = L.divIcon({
         className: '',
         html: teacherPinHtml(t, data.selectedId, data.verifyTickSrc),
-        iconSize: [38, 46],
-        iconAnchor: [19, 46]
+        iconSize: [44, 44],
+        iconAnchor: [22, 44]
       });
       const marker = L.marker(coords, { icon, zIndexOffset: data.selectedId === t.id ? 2000 : 500 }).addTo(map);
       marker.on('click', function() {
-        const msg = JSON.stringify({ type: 'selectTeacher', id: t.id });
-        if (window.ReactNativeWebView) {
-          window.ReactNativeWebView.postMessage(msg);
-        } else if (window.parent) {
-          window.parent.postMessage(msg, '*');
-        }
+        window.__wfSelectTeacher(t.id);
       });
     });
   </script>
@@ -294,7 +331,7 @@ export function InteractiveStreetMap({
     try {
       const parsed = JSON.parse(raw);
       if (parsed?.type === 'selectTeacher') {
-        const found = teachers.find(t => t.id === parsed.id);
+        const found = teachers.find(t => String(t.id) === String(parsed.id));
         if (found)
           onSelect(found);
       }
@@ -335,6 +372,7 @@ export function InteractiveStreetMap({
         style={styles.webview}
         javaScriptEnabled
         domStorageEnabled
+        nestedScrollEnabled
         onMessage={e => handlePayload(e.nativeEvent.data)}
       />
     </View>

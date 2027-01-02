@@ -12,7 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { Close } from '@/components/ui/icons';
+import { ArrowLeft } from '@/components/ui/icons';
 import { TiltedContentPreview } from '@/components/wf/content-preview-card';
 import { fetchChapterContent } from './api';
 
@@ -330,40 +330,43 @@ export function ChapterContentModal({
   }, [hasKeyPoints, hasVideos]);
 
   return (
-    <Modal visible={target !== null} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <View style={styles.header}>
-            <View style={styles.iconCircle}>
-              <BookReadIcon color="#338A84" size={18} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.title} numberOfLines={1}>{target?.chapterTitle || 'Chapter Notes'}</Text>
-              <Text style={styles.sub}>{target?.subject || ''}</Text>
-            </View>
-            <View style={styles.fontToggle}>
-              <Pressable
-                style={styles.fontBtn}
-                onPress={() => setFontSize(s => Math.max(12, s - 1))}
-                accessibilityRole="button"
-                accessibilityLabel="Decrease text size"
-              >
-                <Text style={styles.fontBtnText}>A-</Text>
-              </Pressable>
-              <Pressable
-                style={styles.fontBtn}
-                onPress={() => setFontSize(s => Math.min(18, s + 1))}
-                accessibilityRole="button"
-                accessibilityLabel="Increase text size"
-              >
-                <Text style={styles.fontBtnText}>A+</Text>
-              </Pressable>
-            </View>
-            <Pressable style={styles.closeBtn} onPress={onClose} hitSlop={8}>
-              <Close size={18} color="#475569" />
+    <Modal visible={target !== null} transparent={false} animationType="fade" onRequestClose={onClose}>
+      <View style={styles.fullPage}>
+        <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
+          <Pressable
+            style={styles.backBtn}
+            onPress={onClose}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Back to chapters"
+          >
+            <ArrowLeft width={18} height={18} color="#FFFFFF" />
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.title} numberOfLines={1}>{target?.chapterTitle || 'Chapter Notes'}</Text>
+            <Text style={styles.sub} numberOfLines={1}>{target?.subject || 'Chapter Content'}</Text>
+          </View>
+          <View style={styles.fontToggle}>
+            <Pressable
+              style={styles.fontBtn}
+              onPress={() => setFontSize(s => Math.max(12, s - 1))}
+              accessibilityRole="button"
+              accessibilityLabel="Decrease text size"
+            >
+              <Text style={styles.fontBtnText}>A-</Text>
+            </Pressable>
+            <Pressable
+              style={styles.fontBtn}
+              onPress={() => setFontSize(s => Math.min(18, s + 1))}
+              accessibilityRole="button"
+              accessibilityLabel="Increase text size"
+            >
+              <Text style={styles.fontBtnText}>A+</Text>
             </Pressable>
           </View>
+        </View>
 
+        <View style={styles.contentWrap}>
           {!loading && notes.length > 0 && availableTabs.length > 1
             ? (
                 <View style={styles.tabsRow}>
@@ -384,7 +387,8 @@ export function ChapterContentModal({
             : null}
 
           <ScrollView
-            contentContainerStyle={[styles.scrollBody, { paddingBottom: Math.max(insets.bottom, 16) + 28 }]}
+            style={{ flex: 1 }}
+            contentContainerStyle={[styles.scrollBody, { paddingBottom: Math.max(insets.bottom, 16) + 32 }]}
             showsVerticalScrollIndicator={false}
           >
             {loading
@@ -426,32 +430,35 @@ export function ChapterContentModal({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.55)', justifyContent: 'flex-end' },
-  sheet: {
+  fullPage: {
+    flex: 1,
+    backgroundColor: '#101D36',
+  },
+  contentWrap: {
+    flex: 1,
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    maxHeight: '88%',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    overflow: 'hidden',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     paddingHorizontal: 16,
-    paddingVertical: 13,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    paddingBottom: 14,
+    backgroundColor: '#101D36',
   },
-  iconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(51, 138, 132, 0.12)',
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
-  sub: { fontSize: 11, fontWeight: '600', color: '#64748B' },
+  title: { fontSize: 16.5, fontWeight: '800', color: '#FFFFFF' },
+  sub: { fontSize: 11.5, fontWeight: '600', color: '#94A3B8', marginTop: 1 },
   fontToggle: {
     flexDirection: 'row',
     backgroundColor: '#F1F5F9',

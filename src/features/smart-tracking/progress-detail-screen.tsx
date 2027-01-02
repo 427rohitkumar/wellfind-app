@@ -38,6 +38,7 @@ import {
 import { AreaLeaderboardCard } from './area-leaderboard-card';
 import { ChapterContentModal } from './chapter-content-modal';
 import { PracticeQuizzesCard } from './chapter-quiz-modal';
+import { SubjectBookDetailView, SubjectBooksGrid } from './syllabus-book-hierarchy';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -164,14 +165,6 @@ function ChevronToggleIcon({ expanded }: { expanded: boolean }) {
       strokeLinejoin="round"
     >
       <Path d={expanded ? 'M18 15l-6-6-6 6' : 'M6 9l6 6 6-6'} />
-    </Svg>
-  );
-}
-
-function TrashIcon({ color = '#94A3B8', size = 14 }: { color?: string; size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
     </Svg>
   );
 }
@@ -414,15 +407,6 @@ function TestReportCardItem({
   );
 }
 
-function fmtCompletedAt(iso?: string | null): string {
-  if (!iso)
-    return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime()))
-    return '';
-  return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
-}
-
 const SUBJECTS_STORE_PREFIX = 'wf_extra_subjects_';
 
 function readStoredSubjects(tuitionId: number): string[] {
@@ -472,175 +456,6 @@ function useGroupedSubjects(items: SyllabusItem[], tests: TestItem[], extraSubje
   }, [grouped, tests]);
 
   return { grouped, subjects };
-}
-
-// eslint-disable-next-line max-lines-per-function
-function SubjectDropdownCard({
-  subject,
-  chapters,
-  expanded,
-  isTeacher,
-  completedTimes,
-  onToggleExpand,
-  onToggleChapter,
-  onDeleteChapter,
-  onDeleteSubject,
-  onAddChapter,
-  onReadNotes,
-}: {
-  subject: string;
-  chapters: SyllabusItem[];
-  expanded: boolean;
-  isTeacher: boolean;
-  completedTimes: Record<number, string>;
-  onToggleExpand: () => void;
-  onToggleChapter: (item: SyllabusItem, actor: 'teacher' | 'student') => void;
-  onDeleteChapter: (item: SyllabusItem) => void;
-  onDeleteSubject: () => void;
-  onAddChapter: () => void;
-  onReadNotes: (item: SyllabusItem) => void;
-}) {
-  const done = chapters.filter(c => c.status === 'completed').length;
-  const pct = chapters.length > 0 ? Math.round((done / chapters.length) * 100) : 0;
-  const fullDone = chapters.length > 0 && done === chapters.length;
-
-  return (
-    <View style={[styles.subjectCard, fullDone && styles.subjectCardDone]}>
-      <Pressable style={styles.subjectHead} onPress={onToggleExpand}>
-        <View style={{ flex: 1, gap: 7 }}>
-          <View style={styles.rowBetween}>
-            <View style={styles.subjectNameRow}>
-              <Text style={styles.subjectName} numberOfLines={1}>{subject}</Text>
-              <Text style={[styles.subjectPct, fullDone && { color: '#15803D' }]}>
-                {fullDone ? 'Done ✓' : `${done}/${chapters.length} · ${pct}%`}
-              </Text>
-              {isTeacher
-                ? (
-                    <Pressable
-                      hitSlop={8}
-                      style={({ pressed }) => [styles.inlineTrashBtn, pressed && styles.inlineTrashBtnPressed]}
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        onDeleteSubject();
-                      }}
-                      accessibilityLabel={`Delete ${subject}`}
-                    >
-                      <TrashIcon color="#94A3B8" size={13} />
-                    </Pressable>
-                  )
-                : null}
-            </View>
-            <View style={[styles.dropdownPill, expanded && styles.dropdownPillOpen]}>
-              <ChevronToggleIcon expanded={expanded} />
-            </View>
-          </View>
-          <View style={styles.miniTrack}>
-            <View style={[styles.miniFill, fullDone && { backgroundColor: '#16A34A' }, { width: `${pct}%` }]} />
-          </View>
-        </View>
-      </Pressable>
-
-      {expanded
-        ? (
-            <View style={styles.dropBody}>
-              {chapters.length === 0
-                ? <Text style={styles.emptySmall}>No chapters yet. Tap below to add like a book index.</Text>
-                : chapters.map((item, idx) => {
-                    const tChecked = Boolean(item.teacherChecked ?? (item.status === 'completed'));
-                    const sChecked = Boolean(item.studentChecked);
-                    const checked = tChecked && sChecked;
-                    const stamp = tChecked ? fmtCompletedAt(completedTimes[item.id] || item.teacherCheckedAt || (item as { updatedAt?: string }).updatedAt) : '';
-                    return (
-                      <View
-                        key={item.id}
-                        style={[
-                          styles.indexRow,
-                          checked && (idx % 2 === 0 ? styles.indexRowCheckedEven : styles.indexRowCheckedOdd),
-                        ]}
-                      >
-                        <Text style={styles.indexNum}>{`${idx + 1}.`}</Text>
-                        <View style={{ flex: 1, gap: 2 }}>
-                          <View style={styles.chapTitleRow}>
-                            <Pressable
-                              style={{ flexShrink: 1 }}
-                              onPress={() => onReadNotes(item)}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Read notes for ${item.chapterTitle}`}
-                            >
-                              <Text style={[styles.chapTitle, tChecked && styles.chapTitleDone]}>
-                                {item.chapterTitle}
-                              </Text>
-                            </Pressable>
-                            <Pressable
-                              hitSlop={6}
-                              style={({ pressed }) => [styles.readNotesPill, pressed && { opacity: 0.75 }]}
-                              onPress={() => onReadNotes(item)}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Read notes for ${item.chapterTitle}`}
-                            >
-                              <Text style={styles.readNotesPillText}>Notes</Text>
-                            </Pressable>
-                            {isTeacher
-                              ? (
-                                  <Pressable
-                                    hitSlop={8}
-                                    style={({ pressed }) => [styles.inlineTrashBtn, pressed && styles.inlineTrashBtnPressed]}
-                                    onPress={() => onDeleteChapter(item)}
-                                    accessibilityLabel={`Delete ${item.chapterTitle}`}
-                                  >
-                                    <TrashIcon color="#94A3B8" size={13} />
-                                  </Pressable>
-                                )
-                              : null}
-                          </View>
-                          {tChecked && stamp ? <Text style={styles.stampText}>{`Teacher · ${stamp}${sChecked ? ' · Mutual ✓' : ''}`}</Text> : sChecked ? <Text style={styles.stampText}>Student checked ✓</Text> : null}
-                        </View>
-                        <View style={styles.dualTickWrap}>
-                          <Pressable
-                            hitSlop={6}
-                            disabled={!isTeacher}
-                            onPress={() => onToggleChapter(item, 'teacher')}
-                            style={[styles.tickPill, tChecked && styles.tickPillTeacherDone, !isTeacher && { opacity: tChecked ? 0.9 : 0.45 }]}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Teacher check ${item.chapterTitle}`}
-                          >
-                            <Text style={[styles.tickPillText, tChecked && styles.tickPillTextDone]}>
-                              {tChecked ? 'T✓' : 'T'}
-                            </Text>
-                          </Pressable>
-                          <Pressable
-                            hitSlop={6}
-                            disabled={isTeacher}
-                            onPress={() => onToggleChapter(item, 'student')}
-                            style={[styles.tickPill, sChecked && styles.tickPillStudentDone, isTeacher && { opacity: sChecked ? 0.9 : 0.45 }]}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Student check ${item.chapterTitle}`}
-                          >
-                            <Text style={[styles.tickPillText, sChecked && styles.tickPillTextDone]}>
-                              {sChecked ? 'S✓' : 'S'}
-                            </Text>
-                          </Pressable>
-                        </View>
-                      </View>
-                    );
-                  })}
-              {isTeacher
-                ? (
-                    <Pressable
-                      style={({ pressed }) => [styles.addTopicRow, pressed && { opacity: 0.8 }]}
-                      onPress={onAddChapter}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add chapter in ${subject}`}
-                    >
-                      <Text style={styles.addTopicText}>Add Chapter</Text>
-                    </Pressable>
-                  )
-                : null}
-            </View>
-          )
-        : null}
-    </View>
-  );
 }
 
 // eslint-disable-next-line max-lines-per-function
@@ -702,13 +517,24 @@ function SyllabusDetailBody({
 
   const { grouped, subjects } = useGroupedSubjects(data.syllabus.items, data.tests, extraSubjects);
   const totalChap = subjects.reduce((s, k) => s + (grouped[k]?.length ?? 0), 0);
-  const doneChap = subjects.reduce((s, k) => s + (grouped[k]?.filter(c => c.status === 'completed').length ?? 0), 0);
+  const doneChap = subjects.reduce((s, k) => s + (grouped[k]?.filter(c => Boolean(c.teacherChecked || c.studentChecked || c.status === 'completed')).length ?? 0), 0);
   const overallPct = totalChap > 0 ? Math.round((doneChap / totalChap) * 100) : 0;
 
   const toggleSubj = (s: string) => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setExpandedSubj(prev => (prev === s ? null : s));
   };
+
+  React.useEffect(() => {
+    if (!expandedSubj)
+      return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setExpandedSubj(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [expandedSubj]);
 
   const addSubject = (name: string) => {
     const clean = name.trim();
@@ -826,67 +652,73 @@ function SyllabusDetailBody({
                 : null}
             </View>
           )
-        : (
-            <>
-              <View style={styles.overallGraphCard}>
-                <CircularProgressRing percent={overallPct} size={68} stroke={7} />
-                <View style={{ flex: 1, gap: 8 }}>
-                  <View style={styles.kpiTitleRow}>
-                    <View style={{ flex: 1, gap: 1 }}>
-                      <Text style={styles.kpiTitle}>Overall Progress</Text>
-                      <Text style={styles.metaText}>Syllabus completion across subjects</Text>
+        : expandedSubj && subjects.includes(expandedSubj)
+          ? (
+              <SubjectBookDetailView
+                subject={expandedSubj}
+                chapters={grouped[expandedSubj] ?? []}
+                isTeacher={isTeacher}
+                completedTimes={completedTimes}
+                onBack={() => toggleSubj(expandedSubj)}
+                onAddChapter={() => setChapModalFor(expandedSubj)}
+                onDeleteSubject={() => setConfirmDelete({ kind: 'subject', subject: expandedSubj })}
+                onDeleteChapter={it => setConfirmDelete({ kind: 'chapter', item: it })}
+                onToggleChapter={(it, actor) => void handleToggleChapter(it, actor)}
+                onOpenChapterContent={it => setReadingTarget({ subject: it.subject || expandedSubj, chapterTitle: it.chapterTitle })}
+              />
+            )
+          : (
+              <>
+                <View style={styles.overallGraphCard}>
+                  <CircularProgressRing percent={overallPct} size={68} stroke={7} />
+                  <View style={{ flex: 1, gap: 8 }}>
+                    <View style={styles.kpiTitleRow}>
+                      <View style={{ flex: 1, gap: 1 }}>
+                        <Text style={styles.kpiTitle}>Overall Progress</Text>
+                        <Text style={styles.metaText}>Syllabus completion across subjects</Text>
+                      </View>
+                      {isTeacher
+                        ? (
+                            <Pressable
+                              style={({ pressed }) => [styles.importPillBtn, (importing || pressed) && { opacity: 0.8 }]}
+                              disabled={importing}
+                              onPress={() => void handleImportMaster()}
+                              accessibilityRole="button"
+                              accessibilityLabel="Import Board Syllabus"
+                            >
+                              <Text style={styles.importPillText}>
+                                {importing ? 'Syncing...' : 'Import Board Syllabus'}
+                              </Text>
+                            </Pressable>
+                          )
+                        : null}
                     </View>
-                    {isTeacher
-                      ? (
-                          <Pressable
-                            style={({ pressed }) => [styles.importPillBtn, (importing || pressed) && { opacity: 0.8 }]}
-                            disabled={importing}
-                            onPress={() => void handleImportMaster()}
-                            accessibilityRole="button"
-                            accessibilityLabel="Import Board Syllabus"
-                          >
-                            <Text style={styles.importPillText}>
-                              {importing ? 'Syncing...' : 'Import Board Syllabus'}
-                            </Text>
-                          </Pressable>
-                        )
-                      : null}
-                  </View>
-                  <View style={styles.kpiPillRow}>
-                    <View style={styles.miniKpi}>
-                      <Text style={styles.miniKpiVal}>{subjects.length}</Text>
-                      <Text style={styles.miniKpiLbl}>{subjects.length === 1 ? 'Subject' : 'Subjects'}</Text>
-                    </View>
-                    <View style={[styles.miniKpi, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
-                      <Text style={[styles.miniKpiVal, { color: '#15803D' }]}>{doneChap}</Text>
-                      <Text style={styles.miniKpiLbl}>Done</Text>
-                    </View>
-                    <View style={styles.miniKpi}>
-                      <Text style={styles.miniKpiVal}>{Math.max(0, totalChap - doneChap)}</Text>
-                      <Text style={styles.miniKpiLbl}>Pending</Text>
+                    <View style={styles.kpiPillRow}>
+                      <View style={styles.miniKpi}>
+                        <Text style={styles.miniKpiVal}>{subjects.length}</Text>
+                        <Text style={styles.miniKpiLbl}>{subjects.length === 1 ? 'Subject' : 'Subjects'}</Text>
+                      </View>
+                      <View style={[styles.miniKpi, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
+                        <Text style={[styles.miniKpiVal, { color: '#15803D' }]}>{doneChap}</Text>
+                        <Text style={styles.miniKpiLbl}>Done</Text>
+                      </View>
+                      <View style={styles.miniKpi}>
+                        <Text style={styles.miniKpiVal}>{Math.max(0, totalChap - doneChap)}</Text>
+                        <Text style={styles.miniKpiLbl}>Pending</Text>
+                      </View>
                     </View>
                   </View>
                 </View>
-              </View>
 
-              {subjects.map(s => (
-                <SubjectDropdownCard
-                  key={s}
-                  subject={s}
-                  chapters={grouped[s] ?? []}
-                  expanded={expandedSubj === s}
+                <SubjectBooksGrid
+                  subjects={subjects}
+                  grouped={grouped}
                   isTeacher={isTeacher}
-                  completedTimes={completedTimes}
-                  onToggleExpand={() => toggleSubj(s)}
-                  onToggleChapter={(it, actor) => void handleToggleChapter(it, actor)}
-                  onDeleteChapter={it => setConfirmDelete({ kind: 'chapter', item: it })}
-                  onDeleteSubject={() => setConfirmDelete({ kind: 'subject', subject: s })}
-                  onAddChapter={() => setChapModalFor(s)}
-                  onReadNotes={it => setReadingTarget({ subject: it.subject || s, chapterTitle: it.chapterTitle })}
+                  onSelectSubject={s => toggleSubj(s)}
+                  onDeleteSubject={s => setConfirmDelete({ kind: 'subject', subject: s })}
                 />
-              ))}
-            </>
-          )}
+              </>
+            )}
 
       <Modal visible={subjModal} transparent animationType="slide" onRequestClose={() => setSubjModal(false)}>
         <Pressable style={styles.modalBackdrop} onPress={() => setSubjModal(false)}>

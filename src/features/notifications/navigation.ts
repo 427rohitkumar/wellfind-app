@@ -21,14 +21,65 @@ const APP_ROUTES: RegExp[] = [
   /^\/parent$/,
   /^\/parent\/profile$/,
   /^\/parent\/requests$/,
+  /^\/parent\/requirement$/,
+  /^\/parent\/study-mode$/,
   /^\/parent\/tutor$/,
+  /^\/parent\/tracking\/\d+$/,
+  /^\/parent\/tracking\/syllabus\/\d+$/,
+  /^\/parent\/tracking\/tests\/\d+$/,
+  /^\/parent\/tracking\/report\/\d+$/,
+  /^\/parent-teacher\/\d+$/,
   /^\/requests$/,
   /^\/request\/\d+$/,
   /^\/tracking\/\d+$/,
+  /^\/tracking\/syllabus\/\d+$/,
+  /^\/tracking\/tests\/\d+$/,
+  /^\/tracking\/report\/\d+$/,
   /^\/teacher-student\/\d+$/,
   /^\/entry-tests$/,
   /^\/entry-test\/\d+$/,
 ];
+
+const NUMERIC_ID = /^\d+$/;
+
+function isSafeQuery(query: string): boolean {
+  if (!query)
+    return true;
+  return /^[\w=&-]+$/.test(query);
+}
+
+function inferFallbackRoute(
+  target: NotificationTarget | null | undefined,
+  role?: string | null,
+): string {
+  const type = typeof target?.type === 'string' ? target.type.toLowerCase() : '';
+  const entityType = typeof target?.entityType === 'string' ? target.entityType.toLowerCase() : '';
+  const rawId = target?.entityId != null ? String(target.entityId).trim() : '';
+  const id = NUMERIC_ID.test(rawId) ? rawId : null;
+  const isParent = role === 'student';
+
+  if (type.includes('syllabus') && id)
+    return isParent ? `/parent/tracking/syllabus/${id}` : `/tracking/syllabus/${id}`;
+  if ((type.includes('test') || type.includes('quiz')) && id)
+    return isParent ? `/parent/tracking/tests/${id}` : `/tracking/tests/${id}`;
+  if (type.includes('report') && id)
+    return isParent ? `/parent/tracking/report/${id}` : `/tracking/report/${id}`;
+  if ((type.includes('smart') || type.includes('attendance') || type.includes('session') || type.includes('homework')) && id)
+    return isParent ? `/parent/tracking/${id}` : `/tracking/${id}`;
+  if (type.includes('kyc'))
+    return '/profile?tab=kyc';
+  if (entityType === 'demo-requests' && id)
+    return isParent ? `/parent/tracking/${id}` : `/request/${id}`;
+  if (type.includes('payment') || type.includes('payout') || type.includes('fee'))
+    return isParent ? '/parent/tutor' : '/fees';
+  if (type.includes('demo') || type.includes('booking') || type.includes('request'))
+    return isParent ? '/parent/requests' : '/requests';
+  if (type.includes('allocation') || type.includes('student'))
+    return isParent ? '/parent/tutor' : '/students';
+  if (type.includes('application'))
+    return isParent ? '/parent' : '/application';
+  return NOTIFICATION_CENTER_ROUTE;
+}
 
 /**
  * Turns a notification into an app route, or the Notification Center when the target is unknown,
@@ -40,18 +91,22 @@ export function resolveNotificationRoute(
 ): string {
   if (!user)
     return NOTIFICATION_CENTER_ROUTE;
-  const screen = typeof target?.screen === 'string' ? target.screen.trim() : '';
-  if (!screen.startsWith('/') || screen.startsWith('/admin'))
-    return NOTIFICATION_CENTER_ROUTE;
-  const legacyMatch = screen.match(/^\/teacher-request\/(\d+)$/);
-  if (legacyMatch)
-    return `/request/${legacyMatch[1]}`;
-  if (APP_ROUTES.some(r => r.test(screen)))
-    return screen;
-  // Fallback: demo request notifications without a matching screen still open the request detail page.
-  if (target?.entityType === 'demo-requests' && target.entityId != null && /^\d+$/.test(String(target.entityId)))
-    return `/request/${target.entityId}`;
-  return NOTIFICATION_CENTER_ROUTE;
+  const rawScreen = typeof target?.screen === 'string' ? target.screen.trim() : '';
+  if (rawScreen) {
+    if (!rawScreen.startsWith('/') || rawScreen.startsWith('/admin'))
+      return NOTIFICATION_CENTER_ROUTE;
+    const qIdx = rawScreen.indexOf('?');
+    const pathname = qIdx >= 0 ? rawScreen.slice(0, qIdx) : rawScreen;
+    const query = qIdx >= 0 ? rawScreen.slice(qIdx + 1) : '';
+    if (!isSafeQuery(query))
+      return NOTIFICATION_CENTER_ROUTE;
+    const legacyMatch = pathname.match(/^\/teacher-request\/(\d+)$/);
+    if (legacyMatch)
+      return `/request/${legacyMatch[1]}${query ? `?${query}` : ''}`;
+    if (APP_ROUTES.some(r => r.test(pathname)))
+      return `${pathname}${query ? `?${query}` : ''}`;
+  }
+  return inferFallbackRoute(target, user.role);
 }
 
 /** Reads the `data` map of a received/tapped push (FCM sends string values only). */

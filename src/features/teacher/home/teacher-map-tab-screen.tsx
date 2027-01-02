@@ -78,7 +78,9 @@ export function TeacherMapTabScreen() {
   );
   const isKycVerified = Boolean(profile?.kyc?.status === 'verified' && hasUploadedDocs);
   const name = profile?.name || me.data?.name || user?.name || user?.email?.split('@')[0] || 'Teacher';
-  const subtitle = discoveryMode === 'online'
+  const supportsOnline = profile?.teachingMode === 'online' || profile?.teachingMode === 'both';
+  const effectiveMode: DiscoveryMode = supportsOnline ? discoveryMode : 'offline';
+  const subtitle = effectiveMode === 'online'
     ? 'Online Radar • Privacy-safe student matches'
     : overview?.center?.locality
       ? `${overview.center.locality} (${overview.center.radiusKm} km radius)`
@@ -90,21 +92,25 @@ export function TeacherMapTabScreen() {
   );
 
   return (
-    <Screen title={discoveryMode === 'online' ? 'Online Radar' : 'Area Map'} subtitle={subtitle} scroll={false}>
-      <View style={styles.toggleBar}>
-        <DiscoveryModeToggle mode={discoveryMode} onChange={handleModeChange} />
-      </View>
+    <Screen title={effectiveMode === 'online' ? 'Online Radar' : 'Area Map'} subtitle={subtitle} scroll={false}>
+      {supportsOnline
+        ? (
+            <View style={styles.toggleBar}>
+              <DiscoveryModeToggle mode={effectiveMode} onChange={handleModeChange} />
+            </View>
+          )
+        : null}
 
       {loading && !overview
         ? (
             <View style={styles.center}>
               <ActivityIndicator size="large" color="#0D9488" />
               <Text style={styles.muted}>
-                {discoveryMode === 'online' ? 'Scanning online students...' : 'Loading area map...'}
+                {effectiveMode === 'online' ? 'Scanning online students...' : 'Loading area map...'}
               </Text>
             </View>
           )
-        : discoveryMode === 'online'
+        : effectiveMode === 'online'
           ? (
               <>
                 <OnlineRadarView

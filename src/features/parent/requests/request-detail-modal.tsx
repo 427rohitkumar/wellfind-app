@@ -4,6 +4,7 @@ import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { showMessage } from 'react-native-flash-message';
 
 import { Phone } from '@/components/ui/icons';
+import { confirmDemoLabel, sendDemoLabel } from '../map/api';
 
 function callTeacherPhone(phone?: string) {
   const digits = String(phone || '').replace(/[^\d+]/g, '');
@@ -78,7 +79,9 @@ function RequestDetailActions({
         ? (
             <>
               <Pressable style={[styles.callBtn, busy && styles.disabled]} disabled={busy} onPress={onAccept}>
-                <Text style={styles.callBtnText}>{busy ? 'Updating...' : 'Accept Teacher Request'}</Text>
+                <Text style={styles.callBtnText}>
+                  {busy ? 'Updating...' : confirmDemoLabel(item.demoDays ?? (typeof item.teacher === 'object' ? item.teacher?.demoDays : null))}
+                </Text>
               </Pressable>
               <Pressable style={[styles.cancelBtn, busy && styles.disabled]} disabled={busy} onPress={onDecline}>
                 <Text style={styles.cancelBtnText}>Decline</Text>
@@ -131,7 +134,9 @@ function RequestDetailActions({
       {canReRequest
         ? (
             <Pressable style={[styles.reReqBtn, busy && styles.disabled]} disabled={busy} onPress={onReRequest}>
-              <Text style={styles.reReqBtnText}>{busy ? 'Sending...' : 'Re-send Demo Request'}</Text>
+              <Text style={styles.reReqBtnText}>
+                {busy ? 'Sending...' : sendDemoLabel(item.demoDays ?? (typeof item.teacher === 'object' ? item.teacher?.demoDays : null))}
+              </Text>
             </Pressable>
           )
         : null}

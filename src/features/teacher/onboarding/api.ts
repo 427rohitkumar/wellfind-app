@@ -90,6 +90,7 @@ export async function verifyTeacherPlanPayment(input: {
 export async function uploadTeacherKycDoc(
   field: 'aadhaarDocument' | 'qualificationDocument',
   asset: { uri: string; name?: string | null; mimeType?: string | null },
+  onProgress?: (percent: number) => void,
 ) {
   const form = new FormData();
   form.append('field', field);
@@ -101,7 +102,17 @@ export async function uploadTeacherKycDoc(
   const { data } = await client.post<{ message: string; kyc: TeacherKycState }>(
     '/api/teachers/me/kyc',
     form,
-    { headers: { 'Content-Type': 'multipart/form-data' } },
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (evt) => {
+        if (!onProgress)
+          return;
+        const total = evt.total || 0;
+        if (total > 0) {
+          onProgress(Math.min(100, Math.round((evt.loaded / total) * 100)));
+        }
+      },
+    },
   );
   return data;
 }

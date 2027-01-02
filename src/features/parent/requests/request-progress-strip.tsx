@@ -2,7 +2,7 @@ import type { DemoRequestItem } from '../map/api';
 import * as React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-const DECLINE_REASONS = ['Fee high', 'Timing mismatch', 'Already found'] as const;
+const DECLINE_REASONS = ['Teaching style not a fit', 'Fee high', 'Timing mismatch', 'Already found'] as const;
 
 export function RequestProgressStrip({ item }: { item: DemoRequestItem }) {
   if (item.status === 'declined' || item.status === 'cancelled')
@@ -54,8 +54,8 @@ export function DeclineReasonModal({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.card} onPress={e => e.stopPropagation()}>
-          <Text style={styles.modalTitle}>Decline Reason (Optional)</Text>
-          <Text style={styles.modalSub}>Helps Wellfind improve your future teacher matches.</Text>
+          <Text style={styles.modalTitle}>Why wasn&apos;t this tutor a fit?</Text>
+          <Text style={styles.modalSub}>We&apos;ll set this tutor aside so you can find a better match nearby.</Text>
           <View style={styles.chipsCol}>
             {DECLINE_REASONS.map(reason => (
               <Pressable key={reason} style={styles.reasonBtn} disabled={busy} onPress={() => onSelect(reason)}>

@@ -7,6 +7,7 @@ import { showMessage } from 'react-native-flash-message';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft } from '@/components/ui/icons';
 import { Screen } from '@/components/wf';
+import { fetchParentRequirement } from '@/features/parent/onboarding/api';
 import { StudyModeEntryCard } from '@/features/parent/study-mode/study-mode-entry-card';
 import { getErrorMessage } from '@/lib/api/client';
 import { fetchSmartTrackingOverview, updateSmartTrackingEntitlement } from './api';
@@ -182,6 +183,25 @@ export function SmartTrackingScreen({ demoRequestId }: { demoRequestId: number }
       setTab(params.tab);
   }, [params.tab]);
   const { data, loading, refreshing, setRefreshing, error, load, setLoading } = useSmartTrackingOverview(demoRequestId);
+  const [lookingFor, setLookingFor] = React.useState<'child' | 'self' | null>(null);
+
+  React.useEffect(() => {
+    if (data?.role !== 'parent')
+      return;
+    let active = true;
+    fetchParentRequirement()
+      .then((req) => {
+        if (active)
+          setLookingFor(req?.lookingFor === 'self' ? 'self' : 'child');
+      })
+      .catch(() => {
+        if (active)
+          setLookingFor('self');
+      });
+    return () => {
+      active = false;
+    };
+  }, [data?.role]);
 
   const isSmartUnlocked = Boolean(data?.entitlement?.enabled);
   const isPaymentPending = Boolean(
@@ -269,7 +289,7 @@ export function SmartTrackingScreen({ demoRequestId }: { demoRequestId: number }
               : tab === 'today'
                 ? (
                     <View style={{ gap: 10 }}>
-                      {data.role === 'parent'
+                      {data.role === 'parent' && lookingFor === 'child'
                         ? <StudyModeEntryCard demoRequestId={demoRequestId} />
                         : null}
                       <TodayTab data={data} onReload={load} />

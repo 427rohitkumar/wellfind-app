@@ -10,7 +10,7 @@ import { ChevronRight, Phone } from '@/components/ui/icons';
 import { Screen } from '@/components/wf';
 import { useRequestBadgeStore } from '@/features/notifications/request-badge-store';
 import { getErrorMessage } from '@/lib/api/client';
-import { bookTeacherRequest, fetchParentDemoRequests, toMapTeacherFromRequest, updateParentDemoRequest } from '../map/api';
+import { bookTeacherRequest, confirmDemoLabel, fetchParentDemoRequests, toMapTeacherFromRequest, updateParentDemoRequest } from '../map/api';
 import { RequestDetailModal } from './request-detail-modal';
 import { DeclineReasonModal, RequestProgressStrip } from './request-progress-strip';
 
@@ -32,6 +32,7 @@ function AcceptedActions({
   parentFeeConfirmed,
   busy,
   onBook,
+  onNotSatisfied,
   onConfirmFee,
   onOpenTutor,
 }: {
@@ -41,35 +42,48 @@ function AcceptedActions({
   parentFeeConfirmed?: boolean;
   busy: boolean;
   onBook: () => void;
+  onNotSatisfied: () => void;
   onConfirmFee: () => void;
   onOpenTutor: () => void;
 }) {
   if (booking === 'none') {
     return (
-      <View style={styles.acceptedRow}>
-        {teacherMobile
-          ? (
-              <Pressable
-                style={({ pressed }) => [styles.callOutlineBtn, pressed && { opacity: 0.85 }]}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  callTeacherPhone(teacherMobile);
-                }}
-              >
-                <Phone size={15} color="#0F766E" />
-                <Text style={styles.callOutlineText}>Call Tutor</Text>
-              </Pressable>
-            )
-          : null}
+      <View style={styles.actionsWrap}>
+        <View style={styles.acceptedRow}>
+          {teacherMobile
+            ? (
+                <Pressable
+                  style={({ pressed }) => [styles.callOutlineBtn, pressed && { opacity: 0.85 }]}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    callTeacherPhone(teacherMobile);
+                  }}
+                >
+                  <Phone size={15} color="#0F766E" />
+                  <Text style={styles.callOutlineText}>Call Tutor</Text>
+                </Pressable>
+              )
+            : null}
+          <Pressable
+            style={({ pressed }) => [styles.bookBtnFlex, busy && styles.btnDisabled, pressed && { opacity: 0.9 }]}
+            disabled={busy}
+            onPress={(e) => {
+              e.stopPropagation();
+              onBook();
+            }}
+          >
+            <Text style={styles.bookBtnText}>{busy ? 'Booking...' : 'Book Teacher'}</Text>
+          </Pressable>
+        </View>
         <Pressable
-          style={({ pressed }) => [styles.bookBtnFlex, busy && styles.btnDisabled, pressed && { opacity: 0.9 }]}
+          style={({ pressed }) => [styles.notSatisfiedBtn, busy && styles.btnDisabled, pressed && { opacity: 0.85 }]}
           disabled={busy}
           onPress={(e) => {
             e.stopPropagation();
-            onBook();
+            onNotSatisfied();
           }}
         >
-          <Text style={styles.bookBtnText}>{busy ? 'Booking...' : 'Book Teacher'}</Text>
+          <Text style={styles.notSatisfiedText}>Not Satisfied · Find Another Tutor</Text>
         </Pressable>
       </View>
     );
@@ -234,7 +248,9 @@ function RequestCard({
         ? (
             <View style={styles.incomingActions}>
               <Pressable style={[styles.acceptBtn, busy && styles.btnDisabled]} disabled={busy} onPress={onAccept}>
-                <Text style={styles.acceptBtnText}>{busy ? 'Updating...' : 'Accept Teacher'}</Text>
+                <Text style={styles.acceptBtnText}>
+                  {busy ? 'Updating...' : confirmDemoLabel(item.demoDays ?? teacherObj?.demoDays)}
+                </Text>
               </Pressable>
               <Pressable style={[styles.declineBtn, busy && styles.btnDisabled]} disabled={busy} onPress={onDecline}>
                 <Text style={styles.declineBtnText}>Decline</Text>
@@ -243,7 +259,19 @@ function RequestCard({
           )
         : null}
       {isAccepted
-        ? <AcceptedActions teacherMobile={teacherObj?.mobile} booking={item.bookingStatus || 'none'} agreedMonthlyFee={item.agreedMonthlyFee} parentFeeConfirmed={item.parentFeeConfirmed} busy={busy} onBook={onBook} onConfirmFee={onConfirmFee} onOpenTutor={onOpenTutor} />
+        ? (
+            <AcceptedActions
+              teacherMobile={teacherObj?.mobile}
+              booking={item.bookingStatus || 'none'}
+              agreedMonthlyFee={item.agreedMonthlyFee}
+              parentFeeConfirmed={item.parentFeeConfirmed}
+              busy={busy}
+              onBook={onBook}
+              onNotSatisfied={onDecline}
+              onConfirmFee={onConfirmFee}
+              onOpenTutor={onOpenTutor}
+            />
+          )
         : null}
     </Pressable>
   );
@@ -316,7 +344,7 @@ function RequestsModals({
   onClearSelected: () => void;
   onClearDecline: () => void;
   onOpenProfile: (item: DemoRequestItem | null) => void;
-  onRun: (id: number, fn: () => Promise<{ message: string }>) => void;
+  onRun: (id: number, fn: () => Promise<{ message: string }>, goFindAnother?: boolean) => void;
   onSetDecline: (id: number) => void;
   onOpenTutor: () => void;
 }) {
@@ -348,7 +376,7 @@ function RequestsModals({
           if (declineTargetId === null)
             return;
           onClearDecline();
-          onRun(declineTargetId, () => updateParentDemoRequest(declineTargetId, 'decline', reason));
+          onRun(declineTargetId, () => updateParentDemoRequest(declineTargetId, 'decline', reason), true);
         }}
       />
     </>
@@ -380,13 +408,22 @@ export function ParentRequestsScreen() {
     }
   }, []);
 
-  const runRequestAction = async (requestId: number, fn: () => Promise<{ message: string }>) => {
+  const runRequestAction = async (
+    requestId: number,
+    fn: () => Promise<{ message: string }>,
+    goFindAnother = false,
+  ) => {
     setBusyId(requestId);
     try {
       const res = await fn();
-      showMessage({ message: res.message, type: 'success' });
+      showMessage({
+        message: goFindAnother ? 'Tutor moved aside. Pick another nearby tutor!' : res.message,
+        type: 'success',
+      });
       setSelectedItem(null);
       await load();
+      if (goFindAnother)
+        router.push('/parent');
     }
     catch (err) {
       showMessage({ message: getErrorMessage(err), type: 'danger' });
@@ -632,6 +669,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   bookBtnText: { color: '#35D0BA', fontSize: 13, fontWeight: '800' },
+  notSatisfiedBtn: {
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    backgroundColor: '#FEF2F2',
+    borderRadius: 10,
+    paddingVertical: 9,
+    alignItems: 'center',
+  },
+  notSatisfiedText: {
+    color: '#B91C1C',
+    fontSize: 12,
+    fontWeight: '700',
+  },
   btnDisabled: { opacity: 0.6 },
   waitingPill: {
     backgroundColor: '#FEF3C7',

@@ -1,7 +1,7 @@
 import type { LocationValue } from '@/features/onboarding/components/location-picker-card';
 import { useRouter } from 'expo-router';
 import * as React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { showMessage } from 'react-native-flash-message';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,7 +20,13 @@ import {
 import { saveParentRequirement } from '@/features/parent/onboarding/api';
 import { getErrorMessage } from '@/lib/api/client';
 
-export function QuickJoinLearnerScreen() {
+export function QuickJoinLearnerScreen({
+  onComplete,
+  onBack,
+}: {
+  onComplete?: () => void;
+  onBack?: () => void;
+} = {}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const user = useAuthStore.use.user();
@@ -41,6 +47,27 @@ export function QuickJoinLearnerScreen() {
     addressLabel: 'Home',
   });
   const [saving, setSaving] = React.useState(false);
+
+  const handleBack = React.useCallback(() => {
+    if (onBack) {
+      onBack();
+      return;
+    }
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    setActiveAppMode('teacher');
+    router.replace('/');
+  }, [onBack, router]);
+
+  React.useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [handleBack]);
 
   const handleSave = async () => {
     if (!studentClass || !board) {
@@ -76,7 +103,10 @@ export function QuickJoinLearnerScreen() {
       });
       setActiveAppMode('student');
       showMessage({ message: 'Student profile ready! Finding nearby teachers.', type: 'success' });
-      router.replace('/parent');
+      if (onComplete)
+        onComplete();
+      else
+        router.replace('/parent');
     }
     catch (err) {
       showMessage({ message: getErrorMessage(err), type: 'danger' });
@@ -89,7 +119,12 @@ export function QuickJoinLearnerScreen() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <View style={styles.topBar}>
-        <Pressable style={styles.backBtn} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Go back">
+        <Pressable
+          style={styles.backBtn}
+          onPress={handleBack}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <ArrowLeft width={18} height={18} color="#FFFFFF" />
         </Pressable>
         <View style={{ flex: 1 }}>

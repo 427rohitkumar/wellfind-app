@@ -5,7 +5,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { WebView } from 'react-native-webview';
 import { OSM_TILE_URL } from '@/components/wf/leaflet-map-shell';
 import { UNVERIFY_TICK_ICON, useInlinedAssetUri, useInlinedDefaultTeacherAvatar, VERIFY_TICK_ICON } from '../teacher-avatar';
-import { NearbyStudentsSheet, NearbyTeachersSheet } from './nearby-students-sheet';
+import { NearbyStudentsSheet } from './nearby-students-sheet';
 import { ParentDotDetailModal } from './parent-dot-detail-modal';
 
 function RefreshIcon({ color = '#0F766E' }: { color?: string }) {
@@ -85,13 +85,6 @@ const AREA_MAP_CSS = `
       width: 11px; height: 11px; border-radius: 999px;
       box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
     }
-    .t-dot {
-      width: 20px; height: 20px; border-radius: 999px;
-      background: #2563EB; color: #FFFFFF;
-      font-family: sans-serif; font-size: 9px; font-weight: 800;
-      display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
-    }
 `;
 
 function buildAreaMapHtml(opts: {
@@ -110,7 +103,6 @@ function buildAreaMapHtml(opts: {
     tickSrc: opts.tickSrc,
     isKycVerified: opts.isKycVerified,
     parentPins: opts.data.parentPins,
-    teacherPins: opts.data.teacherPins,
   });
 
   return `<!DOCTYPE html>
@@ -164,10 +156,6 @@ function buildAreaMapHtml(opts: {
           window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selectParent', id: p.id }));
         }
       });
-    });
-    d.teacherPins.forEach(function(t) {
-      const icon = L.divIcon({ className: '', html: '<div class="t-dot">T</div>', iconSize: [20, 20], iconAnchor: [10, 10] });
-      L.marker([t.latitude, t.longitude], { icon }).addTo(map);
     });
   </script>
 </body>
@@ -246,12 +234,10 @@ function MapCountPills({
   overview,
   fullWidth,
   onPressStudents,
-  onPressTeachers,
 }: {
   overview: TeacherAreaOverview;
   fullWidth: boolean;
   onPressStudents: () => void;
-  onPressTeachers: () => void;
 }) {
   return (
     <View style={[styles.pillRow, fullWidth && styles.fullWidthPad]}>
@@ -263,14 +249,14 @@ function MapCountPills({
           Students (Active)
         </Text>
       </Pressable>
-      <Pressable style={[styles.countPill, { backgroundColor: '#DBEAFE' }]} onPress={onPressTeachers}>
+      <View style={[styles.countPill, { backgroundColor: '#DBEAFE' }]}>
         <GraduationCapIcon />
         <Text style={[styles.countPillText, { color: '#1D4ED8' }]}>
           {overview.nearbyTeachersCount}
           {' '}
-          Teachers Nearby
+          Teachers in Radius
         </Text>
-      </Pressable>
+      </View>
     </View>
   );
 }
@@ -383,7 +369,6 @@ export function AreaMapCard({
 }) {
   const [selectedPin, setSelectedPin] = React.useState<ParentPopulationPin | null>(null);
   const [sheetOpen, setSheetOpen] = React.useState(false);
-  const [teachersSheetOpen, setTeachersSheetOpen] = React.useState(false);
   const [pinFilter, setPinFilter] = React.useState<MapPinFilter>('all');
   const defaultAvatarSrc = useInlinedDefaultTeacherAvatar(teacherGender);
   const tickSrc = useInlinedAssetUri(isKycVerified ? VERIFY_TICK_ICON : UNVERIFY_TICK_ICON);
@@ -466,12 +451,10 @@ export function AreaMapCard({
           overview={overview}
           fullWidth={!fullScreenMap && edgeToEdge}
           onPressStudents={() => setSheetOpen(true)}
-          onPressTeachers={() => setTeachersSheetOpen(true)}
         />
       </View>
 
       <NearbyStudentsSheet visible={sheetOpen} pins={filteredPins} onSelectPin={setSelectedPin} onClose={() => setSheetOpen(false)} />
-      <NearbyTeachersSheet visible={teachersSheetOpen} teachers={overview.topNearbyTeachers} onClose={() => setTeachersSheetOpen(false)} />
       <ParentDotDetailModal pin={selectedPin} onClose={() => setSelectedPin(null)} onRequestSent={onRequestSent} />
     </View>
   );

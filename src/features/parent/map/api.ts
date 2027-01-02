@@ -32,6 +32,7 @@ export type MapTeacherItem = {
   ratingAvg?: number;
   reviewCount?: number;
   attendancePercent?: number;
+  demoDays?: number;
   reliabilityLabel?: string;
   reviews?: TeacherReviewItem[];
   locality: string | null;
@@ -55,6 +56,22 @@ export type TeacherMapResponse = {
   requirement: any | null;
   teachers: MapTeacherItem[];
 };
+
+export function resolveDemoDays(raw?: number | null): number {
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0)
+    return Math.round(raw);
+  return 2;
+}
+
+export function confirmDemoLabel(days?: number | null): string {
+  const n = resolveDemoDays(days);
+  return n > 0 ? `Confirm ${n}-Day Demo` : 'Confirm Request';
+}
+
+export function sendDemoLabel(days?: number | null): string {
+  const n = resolveDemoDays(days);
+  return n > 0 ? `Send ${n}-Day Demo Request` : 'Send Request';
+}
 
 export async function fetchTeacherMap(radiusKm = 2.5, mode: 'offline' | 'online' = 'offline') {
   const { data } = await client.get<TeacherMapResponse>('/api/parent/teachers/map', {
@@ -83,12 +100,14 @@ export type DemoRequestItem = {
   preferredSlot?: string;
   teacherNote?: string;
   createdAt?: string;
+  demoDays?: number;
   teacher: number | {
     id: number;
     name?: string;
     gender?: string | null;
     avatar?: string | null;
     mobile?: string;
+    demoDays?: number;
     locality?: string | null;
     primarySubject?: string | null;
     expectedMonthlyFee?: string | null;

@@ -1,12 +1,12 @@
 import type { ParentPopulationPin, PlanOrderResponse, TeacherKycState } from '../onboarding/api';
-import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 import { useRouter } from 'expo-router';
 import * as React from 'react';
 import { ActivityIndicator, Animated, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { showMessage } from 'react-native-flash-message';
 import { WebView } from 'react-native-webview';
 
-import { ArrowRight, Camera, ShieldCheck } from '@/components/ui/icons';
+import { ArrowRight, ClipboardList, ShieldCheck } from '@/components/ui/icons';
 import { useAuthStore } from '@/features/auth/use-auth-store';
 import { getErrorMessage } from '@/lib/api/client';
 import { createTeacherPlanOrder, uploadTeacherKycDoc, verifyTeacherPlanPayment } from '../onboarding/api';
@@ -312,6 +312,23 @@ async function verifyRazorpayOrder(
   onActivated();
 }
 
+const MAX_KYC_BYTES = 5 * 1024 * 1024;
+const ALLOWED_KYC_MIME = new Set(['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const ALLOWED_KYC_EXT = /\.(pdf|jpe?g|png|webp)$/i;
+
+function validateKycFile(asset: { name?: string | null; mimeType?: string | null; size?: number | null }): string | null {
+  const mime = (asset.mimeType || '').toLowerCase().trim();
+  const name = (asset.name || '').trim();
+  const typeOk = (mime && ALLOWED_KYC_MIME.has(mime)) || ALLOWED_KYC_EXT.test(name);
+  if (!typeOk)
+    return 'Only PDF, JPG, PNG, or WEBP files are allowed.';
+  if (typeof asset.size === 'number' && asset.size > MAX_KYC_BYTES) {
+    const mb = (asset.size / (1024 * 1024)).toFixed(1);
+    return `File too large (${mb} MB). Maximum allowed size is 5 MB.`;
+  }
+  return null;
+}
+
 export function KycUploadSection({
   kyc,
   onUploaded,
@@ -320,37 +337,70 @@ export function KycUploadSection({
   onUploaded: () => void;
 }) {
   const [uploading, setUploading] = React.useState<'aadhaarDocument' | 'qualificationDocument' | null>(null);
+  const [progress, setProgress] = React.useState(0);
+  const [uploadingName, setUploadingName] = React.useState('');
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
   const aadhaarDone = kyc?.aadhaarStatus === 'uploaded' || kyc?.aadhaarStatus === 'verified';
   const qualDone = kyc?.qualificationStatus === 'uploaded' || kyc?.qualificationStatus === 'verified';
 
   const pickAndUpload = async (field: 'aadhaarDocument' | 'qualificationDocument') => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      showMessage({ message: 'Please allow gallery access to upload document.', type: 'warning' });
+    setErrorMsg(null);
+    let res: DocumentPicker.DocumentPickerResult;
+    try {
+      res = await DocumentPicker.getDocumentAsync({
+        type: ['application/pdf', 'image/*'],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+    }
+    catch (err) {
+      const msg = getErrorMessage(err) || 'Could not open file picker.';
+      setErrorMsg(msg);
+      showMessage({ message: msg, type: 'danger' });
       return;
     }
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.75 });
+
     const asset = res.assets?.[0];
     if (res.canceled || !asset?.uri)
       return;
+
+    const validationError = validateKycFile(asset);
+    if (validationError) {
+      setErrorMsg(validationError);
+      showMessage({ message: validationError, type: 'warning' });
+      return;
+    }
+
     setUploading(field);
+    setUploadingName(asset.name || (field === 'aadhaarDocument' ? 'Aadhaar document' : 'Degree document'));
+    setProgress(5);
     try {
-      const out = await uploadTeacherKycDoc(field, { uri: asset.uri, name: asset.fileName, mimeType: asset.mimeType });
+      const out = await uploadTeacherKycDoc(
+        field,
+        { uri: asset.uri, name: asset.name, mimeType: asset.mimeType },
+        pct => setProgress(Math.max(5, pct)),
+      );
+      setProgress(100);
       showMessage({ message: out.message, type: 'success' });
       onUploaded();
     }
     catch (err) {
-      showMessage({ message: getErrorMessage(err), type: 'danger' });
+      const msg = getErrorMessage(err) || 'Upload failed. Please try again.';
+      setErrorMsg(msg);
+      showMessage({ message: msg, type: 'danger' });
     }
     finally {
       setUploading(null);
+      setProgress(0);
+      setUploadingName('');
     }
   };
 
   return (
     <View style={styles.kycBox}>
       <View style={styles.kycHead}>
-        <Text style={styles.kycTitle}>KYC Documents (For Verified ✓ Badge)</Text>
+        <Text style={styles.kycTitle}>KYC Documents (PDF or Image, max 5 MB)</Text>
         <Text style={styles.kycStatusPill}>
           {aadhaarDone && qualDone && kyc?.status === 'verified'
             ? 'Verified ✓'
@@ -359,16 +409,55 @@ export function KycUploadSection({
               : 'Required'}
         </Text>
       </View>
+
       <View style={styles.kycRow}>
-        <Pressable style={styles.kycBtn} disabled={Boolean(uploading)} onPress={() => void pickAndUpload('aadhaarDocument')}>
-          {uploading === 'aadhaarDocument' ? <ActivityIndicator size="small" color="#0D9488" /> : <Camera size={14} color="#0D9488" />}
-          <Text style={styles.kycBtnText}>{aadhaarDone ? 'Aadhaar ✓' : 'Upload Aadhaar'}</Text>
+        <Pressable
+          style={[styles.kycBtn, aadhaarDone && styles.kycBtnDone, Boolean(uploading) && styles.kycBtnDisabled]}
+          disabled={Boolean(uploading)}
+          onPress={() => void pickAndUpload('aadhaarDocument')}
+        >
+          {uploading === 'aadhaarDocument'
+            ? <ActivityIndicator size="small" color="#0D9488" />
+            : <ClipboardList size={14} color={aadhaarDone ? '#059669' : '#0D9488'} />}
+          <Text style={[styles.kycBtnText, aadhaarDone && styles.kycBtnTextDone]}>
+            {aadhaarDone ? 'Aadhaar ✓' : 'Aadhaar File'}
+          </Text>
         </Pressable>
-        <Pressable style={styles.kycBtn} disabled={Boolean(uploading)} onPress={() => void pickAndUpload('qualificationDocument')}>
-          {uploading === 'qualificationDocument' ? <ActivityIndicator size="small" color="#0D9488" /> : <Camera size={14} color="#0D9488" />}
-          <Text style={styles.kycBtnText}>{qualDone ? 'Degree ✓' : 'Upload Degree'}</Text>
+        <Pressable
+          style={[styles.kycBtn, qualDone && styles.kycBtnDone, Boolean(uploading) && styles.kycBtnDisabled]}
+          disabled={Boolean(uploading)}
+          onPress={() => void pickAndUpload('qualificationDocument')}
+        >
+          {uploading === 'qualificationDocument'
+            ? <ActivityIndicator size="small" color="#0D9488" />
+            : <ClipboardList size={14} color={qualDone ? '#059669' : '#0D9488'} />}
+          <Text style={[styles.kycBtnText, qualDone && styles.kycBtnTextDone]}>
+            {qualDone ? 'Degree ✓' : 'Degree File'}
+          </Text>
         </Pressable>
       </View>
+
+      {uploading
+        ? (
+            <View style={styles.kycProgressWrap}>
+              <View style={styles.kycProgressHead}>
+                <Text style={styles.kycProgressName} numberOfLines={1}>{`Uploading ${uploadingName}...`}</Text>
+                <Text style={styles.kycProgressPct}>{`${progress}%`}</Text>
+              </View>
+              <View style={styles.kycProgressTrack}>
+                <View style={[styles.kycProgressFill, { width: `${progress}%` }]} />
+              </View>
+            </View>
+          )
+        : null}
+
+      {errorMsg
+        ? (
+            <View style={styles.kycErrorBox}>
+              <Text style={styles.kycErrorText}>{errorMsg}</Text>
+            </View>
+          )
+        : null}
     </View>
   );
 }
@@ -757,13 +846,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderRadius: 9,
     borderWidth: 1,
     borderColor: '#0D9488',
     backgroundColor: '#FFFFFF',
   },
+  kycBtnDone: { borderColor: '#16A34A', backgroundColor: '#F0FDF4' },
+  kycBtnDisabled: { opacity: 0.6 },
   kycBtnText: { fontSize: 11.5, fontWeight: '700', color: '#0F766E' },
+  kycBtnTextDone: { color: '#15803D' },
+  kycProgressWrap: { gap: 5, paddingTop: 2 },
+  kycProgressHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  kycProgressName: { flex: 1, fontSize: 11, fontWeight: '600', color: '#475569' },
+  kycProgressPct: { fontSize: 11, fontWeight: '800', color: '#0D9488' },
+  kycProgressTrack: { height: 7, borderRadius: 999, backgroundColor: '#E2E8F0', overflow: 'hidden' },
+  kycProgressFill: { height: '100%', borderRadius: 999, backgroundColor: '#0D9488' },
+  kycErrorBox: {
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  kycErrorText: { fontSize: 11.5, fontWeight: '600', color: '#B91C1C', lineHeight: 16 },
   verifiedLiveBadge: {
     position: 'absolute',
     top: 10,

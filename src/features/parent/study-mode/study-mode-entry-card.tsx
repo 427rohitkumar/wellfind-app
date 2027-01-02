@@ -154,8 +154,8 @@ export function StudyModeEntryCard({ demoRequestId }: { demoRequestId?: number |
       <View style={styles.card}>
         <View style={styles.rowBetween}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.cardTitle}>PIN-Locked Study Mode</Text>
-            <Text style={styles.cardSub}>Distraction-free view for your child</Text>
+            <Text style={styles.cardTitle}>Study Mode</Text>
+            <Text style={styles.cardSub}>Focused view for your child</Text>
           </View>
           <Pressable style={({ pressed }) => [styles.switchBtn, pressed && { opacity: 0.85 }]} onPress={openModal}>
             <LockIcon color="#FFFFFF" size={14} />

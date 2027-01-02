@@ -21,6 +21,7 @@ import {
 import { showMessage } from 'react-native-flash-message';
 
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import { Bell } from '@/components/ui/icons';
 import { DiscoveryModeToggle, OnlineRadarView } from '@/components/wf/online-radar-view';
 import { useAuthStore } from '@/features/auth/use-auth-store';
@@ -176,6 +177,7 @@ export function TeacherMapScreen() {
   const [radiusKm, setRadiusKm] = React.useState(2);
   const [quickFilter, setQuickFilter] = React.useState<QuickFilter>('all');
   const [loading, setLoading] = React.useState(true);
+  const [refreshingMap, setRefreshingMap] = React.useState(false);
   const [data, setData] = React.useState<TeacherMapResponse | null>(null);
   const [requests, setRequests] = React.useState<DemoRequestItem[]>([]);
   const [requestingId, setRequestingId] = React.useState<number | null>(null);
@@ -284,6 +286,26 @@ export function TeacherMapScreen() {
       setLoading(false);
     }
   }, []);
+
+  const handleRefreshMap = React.useCallback(async () => {
+    if (refreshingMap)
+      return;
+    setRefreshingMap(true);
+    try {
+      const [res, reqs] = await Promise.all([
+        fetchTeacherMap(radiusKm, discoveryMode),
+        fetchParentDemoRequests().catch(() => [] as DemoRequestItem[]),
+      ]);
+      setData(res);
+      setRequests(reqs);
+    }
+    catch (err) {
+      showMessage({ message: getErrorMessage(err), type: 'danger' });
+    }
+    finally {
+      setRefreshingMap(false);
+    }
+  }, [discoveryMode, radiusKm, refreshingMap]);
 
   const handleRequestDemo = async (teacherId: number, trackingMode: 'basic' | 'smart' = 'basic') => {
     setRequestingId(teacherId);
@@ -439,7 +461,10 @@ export function TeacherMapScreen() {
                               centerPinRole={lookingFor === 'self' ? 'student' : 'parent'}
                               centerAvatarUri={avatarUri}
                               fullBleed
-                              onSelect={setSelected}
+                              onSelect={(t) => {
+                                setSelected(t);
+                                setPreviewTeacher(t);
+                              }}
                             />
 
                             <MapFilterBar
@@ -455,6 +480,24 @@ export function TeacherMapScreen() {
                               <Text style={[styles.legendItem, { color: '#CA8A04' }]}>● 1–2</Text>
                               <Text style={[styles.legendItem, { color: '#DC2626' }]}>● Full</Text>
                             </View>
+
+                            <Pressable
+                              style={({ pressed }) => [styles.mapRefreshBtn, pressed && { opacity: 0.85 }]}
+                              disabled={refreshingMap}
+                              onPress={() => void handleRefreshMap()}
+                              hitSlop={6}
+                              accessibilityRole="button"
+                              accessibilityLabel="Refresh map"
+                            >
+                              {refreshingMap
+                                ? <ActivityIndicator size="small" color="#0F766E" />
+                                : (
+                                    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#0F766E" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                                      <Path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                                      <Path d="M21 3v6h-6" />
+                                    </Svg>
+                                  )}
+                            </Pressable>
                           </>
                         )}
                   </View>
@@ -678,6 +721,24 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   legendItem: { fontSize: 11, fontWeight: '700', color: '#334155' },
+  mapRefreshBtn: {
+    position: 'absolute',
+    right: 12,
+    bottom: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.96)',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
   bottomSheet: {
     backgroundColor: '#F8FAFC',
     borderTopLeftRadius: 22,
